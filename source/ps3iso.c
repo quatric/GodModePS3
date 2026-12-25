@@ -84,6 +84,12 @@ bool ps3iso_mount(const char *path)
     static char real[PARTS][VFS_PATH_MAX];
     static u32 list[PARTS] __attribute__((aligned(8)));
     if (!have_cobra()) return false;
+    if (!vfs_system_sees(path)) {
+        ui_message("DISC IMAGE", C_YELLOW,
+                   "Cobra mounts images from the hard disk or a FAT32 drive; it can't read this one. Copy the image there "
+                   "first, or open it here to copy files out of it.");
+        return false;
+    }
     int kind = kind_of(path), n = 0;
     if (kind == K_NONE) {
         ui_message("DISC IMAGE", C_YELLOW,

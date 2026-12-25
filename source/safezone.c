@@ -117,6 +117,13 @@ static void label(int row, unsigned color_index, const char *s)
     ui_reset();
 }
 
+static void keys_line(void)
+{
+    char s[60];
+    snprintf(s, sizeof(s), "%s Next   Left Back   %s Quit", ui_key_name(WPAD_BUTTON_A), ui_key_name(WPAD_BUTTON_B));
+    label(ui_rows() - 3, C_WHITE, s);
+}
+
 static void page_areas(void)
 {
     block(0, 0, 4096, 4096, BLACK);
@@ -133,7 +140,7 @@ static void page_areas(void)
     label(r - 1, C_CYAN, "Cyan: 80%, title safe");
     label(r + 1, C_WHITE, "A line you can't see is cut off by your TV");
     label(r + 2, C_WHITE, "(overscan, or its picture size setting).");
-    label(ui_rows() - 3, C_WHITE, "A Next   Left Back   B Quit");
+    keys_line();
 }
 
 static void page_grid(void)
@@ -149,7 +156,7 @@ static void page_grid(void)
     outline(0, 0, fw, fh, THICK, RED);
     corner_marks();
     label(ui_rows() / 2, C_WHITE, "Grid: a line every 10% of the picture");
-    label(ui_rows() - 3, C_WHITE, "A Next   Left Back   B Quit");
+    keys_line();
 }
 
 static void page_white(void)
@@ -163,7 +170,8 @@ static void page_white(void)
     const char *a = "White field: the red edge should show all the way round,", *b = "with no border outside it.";
     ui_field(ui_rows() / 2, (ui_cols() - (int)strlen(a)) / 2, (int)strlen(a), "%s", a);
     ui_field(ui_rows() / 2 + 1, (ui_cols() - (int)strlen(b)) / 2, (int)strlen(b), "%s", b);
-    const char *c = "A Next   Left Back   B Quit";
+    char c[60];
+    snprintf(c, sizeof(c), "%s Next   Left Back   %s Quit", ui_key_name(WPAD_BUTTON_A), ui_key_name(WPAD_BUTTON_B));
     ui_field(ui_rows() - 3, (ui_cols() - (int)strlen(c)) / 2, (int)strlen(c), "%s", c);
     ui_reset();
 }

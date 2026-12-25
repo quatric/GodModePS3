@@ -556,12 +556,16 @@ bool arcfs_mount_raw(int dev, int usb_slot)
         a = arc_wfs_open(&src, "");
     else if (arc_wbfs_probe(&src, ""))
         a = arc_wbfs_open(&src, "");
+    else if (arc_mfs_probe(&src, "")) /* a TiVo drive (before the generic partition tables) */
+        a = arc_mfs_open(&src, "");
     else if (arc_disk_probe(&src, ""))
         a = arc_disk_open(&src, "");
     else if (arc_ext_probe(&src, ""))
         a = arc_ext_open(&src, "");
     else if (arc_hfs_probe(&src, ""))
         a = arc_hfs_open(&src, "");
+    else if (arc_hfsc_probe(&src, ""))
+        a = arc_hfsc_open(&src, "");
     else if (arc_xfs_probe(&src, ""))
         a = arc_xfs_open(&src, "");
     else if (arc_apfs_probe(&src, ""))
@@ -572,7 +576,7 @@ bool arcfs_mount_raw(int dev, int usb_slot)
         rawsrc_close(r);
         return false;
     }
-    entry *e = &pins[dev - DEV_USB0];
+    entry *e = &pins[pin_slot(dev)];
     snprintf(e->key, sizeof(e->key), "%s", g_devs[dev].prefix);
     e->a = a;
     e->refs = 0;

@@ -13,6 +13,10 @@
  *   PAC (.pac)                        Super Smash Bros. Brawl "ARC" archive: typed, indexed members
  *   GFA (.gfa)                        Good-Feel archive (Kirby's Epic Yarn ...), BPE or LZ10
  *                                     payload, little endian
+ *   BRWAR (.brwar, .rwar)             NW4R wave archive: its RWAV waves (playable)
+ *   HAL SSM (.ssm)                    HAL Laboratory sound bank (Melee, Kururin Squash!): each sound's
+ *                                     channels as plain DSP files (playable)
+ *   NARC (.narc, in some .carc)       Nintendo DS archive: its folders and files, little endian
  * Layouts match quatric's nintoolbox (Wiimm's SZS tools lineage).
  */
 #include <stdio.h>
@@ -610,6 +614,96 @@ static void rsar_rwar(archive_t *a, const src_t *f, uint64_t at, uint32_t size, 
     free(e);
 }
 
+/* Wave sounds: a WAVE sound is one wave of an RWSD whose samples sit raw in the group's wave block.
+ * Each one is shown as an RWAV made on the fly: a header, the wave's own info block (its offsets are
+ * relative to itself, so they stay valid) and the wave's samples straight from the archive.
+ * node: a = the wave info (absolute), b = its samples (absolute), size = the RWAV's size. */
+#define WSND_TAG 0x57534E44u
+
+static void wput32(uint8_t *p, uint32_t v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+
+/* Sizes the RWAV of the wave info at `wi`; with `out` (0x400 bytes) also writes its header. */
+static bool rwav_head(const src_t *f, uint64_t wi, uint8_t *out, uint32_t *hl, uint32_t *dl)
+{
+    uint8_t w[0x200];
+    uint64_t avail = wi < f->size ? f->size - wi : 0;
+    uint32_t n = avail < sizeof(w) ? (uint32_t)avail : (uint32_t)sizeof(w);
+    if (n < 0x18 || !src_read_full(f, wi, w, n)) return false;
+
+    unsigned fmt = w[0], ch = w[2];
+    uint32_t end = be32(w + 12), tab = be32(w + 16), ext = 0x18, data = 0;
+    if (fmt > 2 || !ch || ch > 2 || !end || (uint64_t)tab + 4 * ch > n) return false;
+    if (tab + 4 * ch > ext) ext = tab + 4 * ch;
+    for (unsigned c = 0; c < ch; c++) {
+        uint32_t ci = be32(w + tab + 4 * c);
+        if ((uint64_t)ci + 8 > n) return false;
+        uint32_t doff = be32(w + ci);
+        uint64_t bytes = fmt == 2 ? ((uint64_t)end + 15) / 16 * 8 : fmt == 1 ? (uint64_t)end * 2 : end;
+        if ((uint64_t)doff + bytes > 0x4000000u) return false;
+        if (doff + bytes > data) data = (uint32_t)(doff + bytes);
+        if (ci + 8 > ext) ext = ci + 8;
+        if (fmt == 2) {
+            uint32_t ai = be32(w + ci + 4);
+            if ((uint64_t)ai + 0x30 > n) return false;
+            if (ai + 0x30 > ext) ext = ai + 0x30;
+        }
+    }
+    uint32_t info = (8 + ext + 0x1F) & ~0x1Fu;
+    *hl = 0x20 + info + 8;
+    *dl = data;
+    if (out) {
+        memset(out, 0, 0x400);
+        memcpy(out, "RWAV", 4);
+        out[4] = 0xFE;
+        out[5] = 0xFF;
+        out[6] = 1;
+        out[7] = 2;
+        wput32(out + 8, *hl + data);
+        out[0xD] = 0x20;
+        out[0xF] = 2;
+        wput32(out + 0x10, 0x20);
+        wput32(out + 0x14, info);
+        wput32(out + 0x18, 0x20 + info);
+        wput32(out + 0x1C, 8 + data);
+        memcpy(out + 0x20, "INFO", 4);
+        wput32(out + 0x24, info);
+        memcpy(out + 0x28, w, ext);
+        memcpy(out + 0x20 + info, "DATA", 4);
+        wput32(out + 0x24 + info, 8 + data);
+    }
+    return true;
+}
+
+static int32_t rsar_read(archive_t *a, const tnode *n, uint64_t off, void *buf, uint32_t len)
+{
+    if (n->c != WSND_TAG) return raw_read(a, n, off, buf, len);
+    uint8_t head[0x400];
+    uint32_t hl, dl;
+    if (off >= n->size) return 0;
+    if (len > n->size - off) len = (uint32_t)(n->size - off);
+    if (!rwav_head(&a->src, n->a, head, &hl, &dl)) return -1;
+    uint8_t *o = buf;
+    uint32_t done = 0;
+    if (off < hl) {
+        uint32_t k = hl - (uint32_t)off < len ? hl - (uint32_t)off : len;
+        memcpy(o, head + off, k);
+        done = k;
+        off += k;
+    }
+    if (done < len) {
+        int32_t r = a->src.read(a->src.ctx, n->b + (off - hl), o + done, len - done);
+        if (r < 0) return r;
+        done += r;
+    }
+    return (int32_t)done;
+}
+
 archive_t *arc_brsar_open(const src_t *f, const char *name)
 {
     (void)name;
@@ -658,6 +752,7 @@ archive_t *arc_brsar_open(const src_t *f, const char *name)
         free(fname);
         goto out;
     }
+    a->read = rsar_read;
 
     for (uint32_t g = 0; g < gcnt; g++) {
         uint32_t ge = bu32(&in, gtab + 8 + g * 8ull);
@@ -733,6 +828,83 @@ archive_t *arc_brsar_open(const src_t *f, const char *name)
         tree_add(&a->tree, si, nm, false, sz, off, 0, 0);
     }
 
+    /* Wave sounds, by name: every WAVE sound whose wave sits raw in its group's wave block. */
+    int wsi = -1;
+    for (uint32_t i = 0; i < scnt; i++) {
+        uint32_t e = bu32(&in, stab + 8 + i * 8ull);
+        if ((e + 0x20ull > in.n) || in.b[e + 0x16] != 3) continue;
+        uint32_t fid = bu32(&in, e + 4ull), sinfo = bu32(&in, e + 0x1Cull);
+        uint32_t widx = bu32(&in, sinfo);
+        if (fid >= fcnt || widx == 0xFFFFFFFFu) continue;
+        uint32_t fe = bu32(&in, ftab + 8 + fid * 8ull);
+        uint32_t pt = bu32(&in, fe + 0x18ull), pc = bu32(&in, pt);
+        if (!pc || pc == 0xFFFFFFFFu) continue;
+        uint32_t pe = bu32(&in, pt + 8ull), gid = bu32(&in, pe), idx = bu32(&in, pe + 4ull);
+        if (gid >= gcnt) continue;
+        uint32_t ge = bu32(&in, gtab + 8 + gid * 8ull);
+        uint32_t it = bu32(&in, ge + 0x24ull), ic = bu32(&in, it);
+        if (idx >= ic || ic > in.n / 8) continue;
+        uint32_t ie = bu32(&in, it + 8 + idx * 8ull);
+        uint64_t rwsd = (uint64_t)bu32(&in, ge + 0x10ull) + bu32(&in, ie + 4ull);
+        uint64_t wblk = (uint64_t)bu32(&in, ge + 0x18ull) + bu32(&in, ie + 0xCull);
+        uint32_t rsz = bu32(&in, ie + 8ull);
+        if (!rsz || rsz == 0xFFFFFFFFu || rwsd + rsz > f->size || wblk >= f->size) continue;
+        uint8_t hd[0x20], wm[4];
+        if (!src_read_full(f, rwsd, hd, 0x20) || memcmp(hd, "RWSD", 4)) continue;
+        if (src_read_full(f, wblk, wm, 4) && !memcmp(wm, "RWAR", 4)) continue; /* listed as waves */
+        /* the WAVE section: a count, then the offset of each wave info */
+        uint32_t wsec = 0;
+        for (unsigned k = 0, ns = be16(hd + 0xE); k < ns && k < 2; k++) {
+            uint8_t sh[8], mg[4];
+            if (!src_read_full(f, rwsd + 0x10 + k * 8, sh, 8)) break;
+            if (src_read_full(f, rwsd + be32(sh), mg, 4) && !memcmp(mg, "WAVE", 4)) wsec = be32(sh);
+        }
+        if (!wsec) continue;
+        /* the wave sound's note names the wave: DATA -> sound -> note table -> note */
+        uint32_t dsec = 0;
+        for (unsigned k = 0, ns = be16(hd + 0xE); k < ns && k < 2; k++) {
+            uint8_t sh[8], mg[4];
+            if (!src_read_full(f, rwsd + 0x10 + k * 8, sh, 8)) break;
+            if (src_read_full(f, rwsd + be32(sh), mg, 4) && !memcmp(mg, "DATA", 4)) dsec = be32(sh);
+        }
+        if (!dsec) continue;
+        uint8_t t[8];
+        uint32_t ws, notes, note, wnum;
+        uint64_t d0 = rwsd + dsec + 8;
+        if (!src_read_full(f, rwsd + dsec + 8, t, 4)) continue;
+        uint32_t dcnt = be32(t);
+        if (widx >= dcnt || dcnt > 0x10000) continue;
+        if (!src_read_full(f, rwsd + dsec + 0xC + widx * 8ull + 4, t, 4)) continue;
+        ws = be32(t);
+        if (!src_read_full(f, d0 + ws + 0x14, t, 4)) continue;
+        notes = be32(t);
+        if (!src_read_full(f, d0 + notes + 8, t, 4)) continue;
+        note = be32(t);
+        if (!src_read_full(f, d0 + note, t, 4)) continue;
+        wnum = be32(t);
+        uint8_t wt[4];
+        uint32_t wcnt;
+        if (!src_read_full(f, rwsd + wsec + 8, wt, 4)) continue;
+        wcnt = be32(wt);
+        if (wnum >= wcnt || wcnt > 0x10000) continue;
+        if (!src_read_full(f, rwsd + wsec + 0xC + wnum * 4ull, wt, 4)) continue;
+        uint64_t wi = rwsd + wsec + be32(wt);
+        uint8_t lc[4];
+        if (!src_read_full(f, wi + 20, lc, 4)) continue;
+        uint64_t samples = wblk + be32(lc);
+        uint32_t hl, dl;
+        if (!rwav_head(f, wi, NULL, &hl, &dl) || samples + dl > f->size) continue;
+        const char *sn = rsar_name(&sy, bu32(&in, e));
+        char nm[180];
+        if (sn)
+            snprintf(nm, sizeof(nm), "%s.rwav", sn);
+        else
+            snprintf(nm, sizeof(nm), "sound%04u.rwav", (unsigned)i);
+        tree_clean_name(nm);
+        if (wsi < 0 && (wsi = tree_add(&a->tree, 0, "Wave sounds", true, 0, 0, 0, 0)) < 0) break;
+        tree_add(&a->tree, wsi, nm, false, (uint64_t)hl + dl, wi, samples, WSND_TAG);
+    }
+
     free(fname);
     if (a->tree.count <= 1) a = raw_fail(a);
 out:
@@ -740,6 +912,125 @@ out:
     free(sb);
     free(ib);
     return a;
+}
+
+/* ---------------------------------------------------------------- BRWAR */
+
+bool arc_brwar_probe(const src_t *f, const char *name)
+{
+    (void)name;
+    uint8_t h[0x20];
+    return read_head(f, h, 0x20) && !memcmp(h, "RWAR", 4) && be16(h + 4) == 0xFEFF && f->size >= 0x40;
+}
+
+archive_t *arc_brwar_open(const src_t *f, const char *name)
+{
+    (void)name;
+    archive_t *a = raw_new("BRWAR", f);
+    if (!a) return NULL;
+    rsar_rwar(a, f, 0, f->size > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)f->size, 0);
+    if (a->tree.count <= 1) return raw_fail(a);
+    return a;
+}
+
+/* ---------------------------------------------------------------- HAL SSM */
+
+/* After nintoolbox's hal_ssm.inc (vgmstream ngc_ssm.c): u32 head size, data size, sound count, id; then
+ * per sound {u32 channels, u32 rate, per channel 0x40: loop flag, loop / end / first nibble (absolute in the
+ * data block at the end of the file), 16 coefficients at 0x10, history at 0x34}. */
+bool arc_ssm_probe(const src_t *f, const char *name)
+{
+    uint8_t h[0x10];
+    if (!name || !arc_name_has_ext(name, ".ssm") || !read_head(f, h, 0x10)) return false;
+    uint32_t head = be32(h), dsz = be32(h + 4), n = be32(h + 8);
+    return n && n <= 0x1000 && be32(h + 12) <= 0x1000 && head >= n * 0x48 && 0x10ull + head + dsz <= f->size;
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+
+archive_t *arc_ssm_open(const src_t *f, const char *name)
+{
+    uint32_t len;
+    uint8_t *d = read_all(f, &len);
+    if (!d) return NULL;
+    uint32_t head = be32(d), dsz = be32(d + 4), n = be32(d + 8);
+    uint64_t data = len - dsz;
+    char stem[64];
+    static const char *const ext[] = {".ssm", NULL};
+    inner_name(name, stem, sizeof(stem), ext);
+
+    /* first pass: size of every DSP file */
+    uint64_t total = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        uint8_t *blob = NULL;
+        archive_t *a = NULL;
+        if (pass) {
+            blob = total && total <= MAX_OUT ? malloc(total) : NULL;
+            a = blob ? archive_alloc("HAL SSM") : NULL;
+            if (!a) {
+                free(blob);
+                break;
+            }
+            a->read = raw_read;
+        }
+        uint64_t pos = 0, off = 0x10;
+        for (uint32_t i = 0; i < n && off + 8 <= 0x10ull + head; i++) {
+            uint32_t ch = be32(d + off), rate = be32(d + off + 4);
+            if (ch < 1 || ch > 2 || off + 8 + ch * 0x40ull > 0x10ull + head) break;
+            const uint8_t *r0 = d + off + 8;
+            off += 8 + ch * 0x40;
+            uint32_t first = be32(r0 + 0x0C), end = be32(r0 + 8);
+            if (end <= first || !rate || rate > 96000) continue;
+            uint32_t nib = end - first, ns = nib / 16 * 14 + (nib % 16 > 2 ? nib % 16 - 2 : 0);
+            uint32_t bytes = (nib + 1) / 2;
+            for (uint32_t c = 0; c < ch; c++) {
+                const uint8_t *rc = r0 + c * 0x40;
+                uint64_t so = data + be32(rc + 0x0C) / 16 * 8;
+                if (so + bytes > len) continue;
+                if (pass) {
+                    uint8_t *o = blob + pos;
+                    memset(o, 0, 0x60);
+                    put32(o, ns);
+                    put32(o + 4, nib);
+                    put32(o + 8, rate);
+                    put32(o + 0x10, 2);
+                    put32(o + 0x14, nib + 1);
+                    put32(o + 0x18, 2);
+                    memcpy(o + 0x1C, rc + 0x10, 32);
+                    memcpy(o + 0x40, rc + 0x34, 4);
+                    memcpy(o + 0x60, d + so, bytes);
+                    char nm[96];
+                    if (ch == 1)
+                        snprintf(nm, sizeof(nm), "%s_%03u.dsp", stem, (unsigned)i);
+                    else
+                        snprintf(nm, sizeof(nm), "%s_%03u_%c.dsp", stem, (unsigned)i, c ? 'R' : 'L');
+                    tree_add(&a->tree, 0, nm, false, 0x60 + bytes, pos, 0, 0);
+                }
+                pos += 0x60 + bytes;
+            }
+        }
+        if (!pass) {
+            total = pos;
+            continue;
+        }
+        free(d);
+        a->base = *f;
+        a->src = src_from_memory(blob, total);
+        if (!a->src.ctx || a->tree.count <= 1) {
+            memset(&a->base, 0, sizeof(a->base));
+            archive_close(a);
+            return NULL;
+        }
+        return a;
+    }
+    free(d);
+    return NULL;
 }
 
 /* ---------------------------------------------------------------- CCF */
@@ -863,5 +1154,111 @@ archive_t *arc_pac_open(const src_t *f, const char *name)
     }
 
     if (a->tree.count <= 1) return raw_fail(a);
+    return a;
+}
+
+/* ---------------------------------------------------------------- NARC (Nintendo DS) */
+
+bool arc_narc_probe(const src_t *f, const char *name)
+{
+    (void)name;
+    uint8_t h[0x10];
+    return read_head(f, h, 0x10) && !memcmp(h, "NARC", 4) && h[4] == 0xFE && h[5] == 0xFF;
+}
+
+static uint16_t le16v(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | p[1] << 8);
+}
+
+/* The FNT's directory `dir` (0-based) and below; files from its first file ID on. */
+static bool narc_dir(archive_t *a, const uint8_t *fnt, uint32_t fnt_len, const uint8_t *fat, uint32_t nfiles,
+                     uint64_t data, uint32_t dir, int parent, int depth)
+{
+    if (depth > 16 || (uint64_t)dir * 8 + 8 > fnt_len) return false;
+    uint32_t p = le32(fnt + dir * 8), id = le16v(fnt + dir * 8 + 4);
+    while (p < fnt_len && fnt[p]) {
+        uint8_t t = fnt[p++];
+        uint32_t len = t & 0x7F;
+        if (p + len > fnt_len) return false;
+        char nm[130];
+        memcpy(nm, fnt + p, len);
+        nm[len] = 0;
+        p += len;
+        tree_clean_name(nm);
+        if (t & 0x80) { /* a folder: its ID follows */
+            if (p + 2 > fnt_len) return false;
+            uint32_t sub = le16v(fnt + p) & 0x0FFF;
+            p += 2;
+            int idx = tree_add(&a->tree, parent, nm, true, 0, 0, 0, 0);
+            if (idx < 0 || !narc_dir(a, fnt, fnt_len, fat, nfiles, data, sub, idx, depth + 1)) return false;
+        } else {
+            if (id >= nfiles) return false;
+            uint32_t s = le32(fat + id * 8), e = le32(fat + id * 8 + 4);
+            if (e >= s) tree_add(&a->tree, parent, nm, false, e - s, data + s, 0, 0);
+            id++;
+        }
+    }
+    return true;
+}
+
+archive_t *arc_narc_open(const src_t *f, const char *name)
+{
+    (void)name;
+    uint32_t len;
+    uint8_t *b = read_all(f, &len);
+    if (!b) return NULL;
+    /* three sections after the 0x10 header: BTAF (offsets), BTNF (names), GMIF (data) */
+    uint32_t p = le16v(b + 12), fat_at = 0, fat_len = 0, fnt_at = 0, fnt_len = 0, gmif = 0;
+    for (int k = 0; k < 3 && p + 8 <= len; k++) {
+        uint32_t sz = le32(b + p + 4);
+        if (sz < 8 || sz > len - p) break; /* p + sz could wrap */
+        if (!memcmp(b + p, "BTAF", 4)) {
+            if (sz < 12) break;
+            fat_at = p + 12, fat_len = sz - 12;
+        } else if (!memcmp(b + p, "BTNF", 4))
+            fnt_at = p + 8, fnt_len = sz - 8;
+        else if (!memcmp(b + p, "GMIF", 4))
+            gmif = p + 8;
+        p += sz;
+    }
+    uint32_t nfiles = fat_at ? le16v(b + fat_at - 4) : 0;
+    if (!fat_at || !gmif || (uint64_t)nfiles * 8 > fat_len) {
+        free(b);
+        return NULL;
+    }
+    archive_t *a = raw_new("NARC", f);
+    if (!a) {
+        free(b);
+        return NULL;
+    }
+    /* named when the name table has more than its root (with nothing in it); else by number */
+    bool named = fnt_at && fnt_len > 8 && le32(b + fnt_at) < fnt_len && b[fnt_at + le32(b + fnt_at)] &&
+                 narc_dir(a, b + fnt_at, fnt_len, b + fat_at, nfiles, gmif, 0, 0, 0);
+    if (!named) {
+        tree_free(&a->tree);
+        tree_init(&a->tree);
+        for (uint32_t i = 0; i < nfiles; i++) {
+            uint32_t s = le32(b + fat_at + i * 8), e = le32(b + fat_at + i * 8 + 4);
+            if (e < s || gmif + (uint64_t)e > len) continue;
+            const uint8_t *m = b + gmif + s;
+            const char *ext = e - s < 4                                        ? ".bin"
+                              : !memcmp(m, "NCGR", 4) || !memcmp(m, "RGCN", 4) ? ".ncgr"
+                              : !memcmp(m, "NCLR", 4) || !memcmp(m, "RLCN", 4) ? ".nclr"
+                              : !memcmp(m, "NSCR", 4) || !memcmp(m, "RCSN", 4) ? ".nscr"
+                              : !memcmp(m, "NCER", 4) || !memcmp(m, "RECN", 4) ? ".ncer"
+                              : !memcmp(m, "NANR", 4) || !memcmp(m, "RNAN", 4) ? ".nanr"
+                              : !memcmp(m, "BMD0", 4)                          ? ".nsbmd"
+                              : !memcmp(m, "BTX0", 4)                          ? ".nsbtx"
+                              : !memcmp(m, "NARC", 4)                          ? ".narc"
+                              : !memcmp(m, "SDAT", 4)                          ? ".sdat"
+                                                                               : ".bin";
+            char nm[32];
+            snprintf(nm, sizeof(nm), "%04u%s", (unsigned)i, ext);
+            tree_add(&a->tree, 0, nm, false, e - s, gmif + s, 0, 0);
+        }
+    }
+    free(b);
+    if (a->tree.count <= 1 && !nfiles) return raw_fail(a);
     return a;
 }

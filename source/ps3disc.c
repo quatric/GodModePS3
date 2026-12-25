@@ -12,6 +12,8 @@
 #include "ps3tools.h"
 #include "sfo.h"
 #include "ui.h"
+#include "fsutil.h"
+#include "sha1.h"
 #include "vfs.h"
 
 #define T      "DUMP DISC"
@@ -46,8 +48,25 @@ static void identify(disc_info *d)
     if (!d->title[0]) snprintf(d->title, sizeof(d->title), "Disc");
 }
 
+typedef struct {
+    int image;  /* 0: the files, 1: a sector image */
+    int target; /* 0: ask, 1: hard disk, 2: the first USB drive that can be written */
+    int strict; /* stop at a sector that can't be read */
+} preset;
+static const preset *quick; /* the quick action that is running */
+
 static int pick_drive(u64 need)
 {
+    if (quick && quick->target) {
+        for (int i = quick->target == 1 ? DEV_HDD0 : DEV_USB0; i < (quick->target == 1 ? DEV_HDD0 + 1 : DEV_USB0 + USB_SLOTS);
+             i++) {
+            if (!g_devs[i].mounted || g_devs[i].readonly) continue;
+            vfs_update_space(i);
+            if (!g_devs[i].space_known || g_devs[i].free >= need) return i;
+        }
+        ui_message(T, C_RED, "The drive this quick action saves to isn't there, or hasn't enough room.");
+        return -1;
+    }
     const char *items[DEV_COUNT];
     char text[DEV_COUNT][80], sz[24], nd[24], msg[160];
     int dev[DEV_COUNT], n = 0;
@@ -112,7 +131,8 @@ static void dump_image(const disc_info *d)
                    "The drive's sectors can't be read. That needs custom firmware or HEN, and a disc in the drive.");
         return;
     }
-    if (d->ps3 && !ui_confirm(T, C_YELLOW,
+    if (d->ps3 && !quick &&
+        !ui_confirm(T, C_YELLOW,
                               "A PS3 game disc's sectors are encrypted with the disc's own key, so this image may need "
                               "that key before anything can use it. To play or keep the game, copy its files instead.\n\n"
                               "Make the sector image anyway?"))
@@ -132,6 +152,8 @@ static void dump_image(const disc_info *d)
     mbedtls_md5_context md;
     mbedtls_md5_init(&md);
     mbedtls_md5_starts(&md);
+    sha1_t sh;
+    sha1_init(&sh);
     u64 at = 0, bad = 0;
     int part = 0;
     bool ok = buf && vfs_open_write(&f, out), open = ok, stopped = false;
@@ -167,7 +189,14 @@ static void dump_image(const disc_info *d)
             snprintf(err, sizeof(err), "The drive can't be written, or is full.");
             break;
         }
+        if (bad && quick && quick->strict) {
+            ok = false;
+            snprintf(err, sizeof(err), "Stopped at a sector that can't be read, as this quick action asks. The unfinished "
+                                       "image was deleted.");
+            break;
+        }
         mbedtls_md5_update(&md, buf, n);
+        sha1_update(&sh, buf, n);
         at += n;
         ui_busy_progress(at, size);
         ui_busy_tick();
@@ -199,14 +228,25 @@ static void dump_image(const disc_info *d)
     snprintf(msg, sizeof(msg), "Saved as %s%s\n\nMD5 %s\nUnreadable sectors: %llu%s", base, split ? ".0, .1 ..." : "", hex,
              (unsigned long long)bad, bad ? " (filled with zeros: clean the disc and try again)" : "");
     ui_message("DUMPED", bad ? C_YELLOW : C_GREEN, msg);
+    if (bad) return;
+    u8 s[20];
+    char sx[41];
+    sha1_final(&sh, s);
+    for (int i = 0; i < 20; i++)
+        sprintf(sx + i * 2, "%02x", s[i]);
+    redump_offer(d->ps3, size, sx);
+}
+
+static bool have_disc(void)
+{
+    if (g_devs[DEV_DISC].mounted || vfs_usb_raw_size(RAW_DISC)) return true;
+    ui_message(T, C_YELLOW, "There's no disc in the drive. Put one in, then use \"Remount drives\".");
+    return false;
 }
 
 void ps3disc_menu(void)
 {
-    if (!g_devs[DEV_DISC].mounted && !vfs_usb_raw_size(RAW_DISC)) {
-        ui_message(T, C_YELLOW, "There's no disc in the drive. Put one in, then use \"Remount drives\".");
-        return;
-    }
+    if (!have_disc()) return;
     disc_info d;
     char title[100];
     identify(&d);
@@ -216,4 +256,115 @@ void ps3disc_menu(void)
     int r = ui_menu(title, items, en, 2, 0);
     if (r == 0 && en[0]) dump_files(&d);
     if (r == 1) dump_image(&d);
+}
+
+/* ---------------------------------------------------------------- quick actions, after GodModeWii's */
+
+#define QT     "QUICK ACTIONS"
+#define QFILE  GMW_REAL "/quick_actions.txt"
+#define MAXQ   10
+
+static preset qa[MAXQ];
+static int nqa = -1; /* -1: not read yet */
+
+static void quick_load(void)
+{
+    nqa = 0;
+    FILE *f = fopen(QFILE, "r");
+    if (!f) {
+        qa[nqa++] = (preset){0, 1, 0};
+        qa[nqa++] = (preset){1, 2, 0};
+        return;
+    }
+    char line[64];
+    preset p;
+    while (nqa < MAXQ && fgets(line, sizeof(line), f))
+        if (sscanf(line, "dump %d %d %d", &p.image, &p.target, &p.strict) == 3 && p.image >= 0 && p.image <= 1 &&
+            p.target >= 0 && p.target <= 2)
+            qa[nqa++] = p;
+    fclose(f);
+}
+
+static void quick_save(void)
+{
+    gmw_mkdir(GMW_REAL);
+    FILE *f = fopen(QFILE, "w");
+    bool ok = f != NULL;
+    for (int i = 0; f && i < nqa; i++)
+        fprintf(f, "dump %d %d %d\n", qa[i].image, qa[i].target, qa[i].strict);
+    if (f && fclose(f) != 0) ok = false;
+    if (!ok) ui_message(QT, C_RED, "The list couldn't be saved on the hard disk.");
+}
+
+static bool quick_setup(preset *p)
+{
+    const char *w[] = {"The disc's files", "A sector image (.iso)"};
+    int r = ui_menu("DUMP WHAT?", w, NULL, 2, p->image);
+    if (r < 0) return false;
+    p->image = r;
+    const char *t[] = {"Ask each time", "The hard disk", "The first USB drive that can be written"};
+    if ((r = ui_menu("SAVE IT ON", t, NULL, 3, p->target)) < 0) return false;
+    p->target = r;
+    p->strict = 0;
+    if (!p->image) return true;
+    const char *b[] = {"Fill them with zeros and go on", "Stop the dump there"};
+    if ((r = ui_menu("SECTORS THAT CAN'T BE READ", b, NULL, 2, 0)) < 0) return false;
+    p->strict = r;
+    return true;
+}
+
+static void quick_run(const preset *p)
+{
+    if (!have_disc()) return;
+    if (!p->image && !g_devs[DEV_DISC].mounted) {
+        ui_message(QT, C_YELLOW, "This disc has no files the system can read. A sector image may still work.");
+        return;
+    }
+    disc_info d;
+    identify(&d);
+    quick = p;
+    if (p->image)
+        dump_image(&d);
+    else
+        dump_files(&d);
+    quick = NULL;
+}
+
+void ps3disc_quick(void)
+{
+    static const char *const where[] = {"ask where", "to the hard disk", "to USB"};
+    if (nqa < 0) quick_load();
+    int sel = 0;
+    for (;;) {
+        char text[MAXQ][90];
+        const char *items[MAXQ + 2];
+        bool en[MAXQ + 2];
+        int n = 0;
+        for (; n < nqa; n++) {
+            snprintf(text[n], sizeof(text[n]), "Dump %s, %s%s", qa[n].image ? "a sector image" : "the files",
+                     where[qa[n].target], qa[n].strict ? ", stop at a bad sector" : "");
+            items[n] = text[n];
+            en[n] = true;
+        }
+        items[n] = "Add a quick action...";
+        en[n++] = nqa < MAXQ;
+        items[n] = "Remove one...";
+        en[n++] = nqa > 0;
+        int r = ui_menu(QT, items, en, n, sel);
+        if (r < 0) return;
+        sel = r;
+        if (r < nqa) {
+            quick_run(&qa[r]);
+        } else if (r == nqa) {
+            preset p = {0, 0, 0};
+            if (nqa < MAXQ && quick_setup(&p)) {
+                qa[nqa++] = p;
+                quick_save();
+            }
+        } else if ((r = ui_menu("REMOVE WHICH?", items, NULL, nqa, 0)) >= 0) {
+            for (nqa--; r < nqa; r++)
+                qa[r] = qa[r + 1];
+            quick_save();
+        }
+    }
 }

@@ -29,6 +29,7 @@ void input_flush(void);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
+u32 input_loading_keys(void); /* Square or Triangle just pressed, read from the buttons held */
 /* This poll's A came from a GamePad tap or a mouse click, which act on what they land on (and on nothing when
  * they land beside every row), rather than from the A button. */
 bool input_pointer_click(void);

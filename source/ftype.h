@@ -45,4 +45,6 @@ static inline bool ftype_is_media(ftype_t t)
     return t >= FT_STREAM && t <= FT_MII;
 }
 
+bool ftype_is_ssbb_shot(const char *name, u64 size); /* al_*.bin, a Super Smash Bros. Brawl screenshot */
+
 #endif

@@ -10,6 +10,7 @@
 #include "pfd_internal.h"
 #include "pkgfmt.h"
 #include "ps3sign.h"
+#include "redumpdat.h"
 #include "sfo.h"
 
 static int bad, done;
@@ -220,6 +221,25 @@ static void test_sign(void)
     sfo_free(&s);
 }
 
+static void test_redump(void)
+{
+    static const char xml[] =
+        "<?xml version=\"1.0\"?><datafile><header><name>Test</name></header>\n"
+        "<game name=\"First &amp; Second (USA)\" id=\"1\"><rom name=\"a.iso\" size=\"2048\" crc=\"1\" md5=\"2\" "
+        "sha1=\"00112233445566778899aabbccddeeff00112233\"/></game>\n"
+        "<game name=\"Two files\"><rom name=\"b.cue\" size=\"90\" sha1=\"ffffffffffffffffffffffffffffffffffffffff\"/>"
+        "<rom name=\"b.bin\" size=\"25025314816\" sha1=\"abcdefabcdefabcdefabcdefabcdefabcdefabcd\"/></game></datafile>";
+    char name[64];
+    int games = 0;
+    CHECK(redump_lookup(xml, 2048, "00112233445566778899AABBCCDDEEFF00112233", name, sizeof(name), &games) == 1);
+    CHECK(!strcmp(name, "First & Second (USA)") && games == 2);
+    CHECK(redump_lookup(xml, 25025314816ULL, "abcdefabcdefabcdefabcdefabcdefabcdefabcd", name, sizeof(name), &games) == 1);
+    CHECK(!strcmp(name, "Two files"));
+    CHECK(redump_lookup(xml, 2049, "00112233445566778899aabbccddeeff00112233", name, sizeof(name), &games) == 0 && games == 2);
+    CHECK(redump_lookup("<html>busy</html>", 1, "00", name, sizeof(name), &games) == -1);
+    CHECK(redump_lookup("<datafile><game name=\"cut", 1, "00", name, sizeof(name), &games) == 0);
+}
+
 int main(void)
 {
     char t[] = "gmps3test-XXXXXX";
@@ -228,6 +248,7 @@ int main(void)
     test_pkg();
     test_bunzip();
     test_sign();
+    test_redump();
     printf("%d checks, %d failed\n", done, bad);
     return bad != 0;
 }

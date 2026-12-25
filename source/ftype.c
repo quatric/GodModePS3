@@ -16,6 +16,12 @@
 
 #define M(s) (n >= sizeof(s) - 1 && !memcmp(h, s, sizeof(s) - 1))
 
+bool ftype_is_ssbb_shot(const char *name, u64 size)
+{
+    return name && !strncasecmp(name, "al_", 3) && arc_name_has_ext(name, ".bin") && size >= 64 && !(size & 15) &&
+           size <= (4u << 20);
+}
+
 static bool ext_any(const char *name, const char *const *ext)
 {
     for (int i = 0; ext[i]; i++)
@@ -39,6 +45,8 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
         return FT_IMAGE;
     /* a Mii: the 74-byte record (SaveGame Manager GX .miigx, .mii, .rcd), or with its CRC (.rsd) */
     static const char *const mii[] = {".miigx", ".mii", ".rcd", ".rsd", NULL};
+    /* a 3DS / Wii U Mii (Ver3StoreData with its CRC) */
+    if ((arc_name_has_ext(name, ".cfsd") || arc_name_has_ext(name, ".ffsd")) && size == 0x60) return FT_MII;
     if (ext_any(name, mii) && (size == 0x4A || size == 0x4C) && n >= 4) return FT_MII;
     /* HAL sysdolphin (HSD) .dat / .usd: the header's size, tables in bounds. The model viewer tries
      * it; with no model in it, it is browsed as an archive. */
@@ -58,6 +66,7 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
     static const char *const stream[] = {".dsp", ".btsnd", NULL};
     static const char *const audio[] = {".mp3", ".mp2", ".m4a", ".m4b", NULL};
     static const char *const image[] = {".bti", ".txtr", NULL};
+    if (ftype_is_ssbb_shot(name, size)) return FT_IMAGE;
     if (ext_any(name, stream)) return FT_STREAM;
     if (ext_any(name, audio)) return FT_AUDIO;
     if (ext_any(name, image)) return FT_IMAGE;
@@ -114,6 +123,7 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         /* AST: PCM16 / ADPCM */
         if (M("STRM") && n >= 0x40 && be16(h + 8) <= 1) return FT_STREAM;
         if (M("RSEQ")) return FT_SEQ;
+        if (n >= 8 && M(" HALPST\0")) return FT_STREAM; /* HAL HPS */
         /* Wii U BFRES: the model viewer (it hands one with only textures to the image viewer) */
         if (M("FRES") && n >= 10 && h[8] == 0xFE && h[9] == 0xFF) return FT_MODEL;
         /* a BFSAR's Sequences folder: played with its bank (a lone .bfseq shows as text) */

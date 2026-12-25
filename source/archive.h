@@ -244,4 +244,14 @@ bool arc_common_key(int index, uint8_t key[16]);
 bool arc_key_is_dev(const uint8_t *issuer);        /* a ticket / TMD from a development console (RVT) */
 int arc_key_index(const uint8_t *issuer, int idx); /* the common key for a ticket: its index, or 3 (dev) */
 
+bool arc_brwar_probe(const src_t *file, const char *name);
+archive_t *arc_brwar_open(const src_t *file, const char *name);
+bool arc_ssm_probe(const src_t *file, const char *name);
+archive_t *arc_ssm_open(const src_t *file, const char *name);
+bool arc_narc_probe(const src_t *file, const char *name);
+archive_t *arc_narc_open(const src_t *file, const char *name);
+bool arc_mfs_probe(const src_t *file, const char *name); /* a TiVo drive or image: its MFS volume */
+archive_t *arc_mfs_open(const src_t *file, const char *name);
+bool arc_hfsc_probe(const src_t *file, const char *name); /* classic HFS (Mac OS Standard) */
+archive_t *arc_hfsc_open(const src_t *file, const char *name);
 #endif

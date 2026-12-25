@@ -17,7 +17,10 @@
 #include "pointer.h"
 #include "sfx.h"
 #include "swkbd.h"
+#include <sysutil/sysutil.h>
 #include "wiilight.h"
+
+static void ui_tip_gone(void);
 #include "screen.h"
 #include "console.h"
 
@@ -168,6 +171,7 @@ static void hints_forget(void)
 
 void ui_clear(void)
 {
+    ui_tip_gone();
     ptr_hide();
     hints_forget();
     memset(fcache, 0, sizeof(fcache));
@@ -1043,19 +1047,203 @@ bool ui_text_edit(const char *title, char *buf, int maxlen)
 
 /* One tip under the logo, held for 8 seconds while a progress screen redraws often. */
 static const char *const TIPS[] = {
-    "HOME opens the menu: drives, saves, console, settings.",
+    "Press START to open the menu for discs, saves, packages, tools and settings.",
+    "Press Triangle on a file or folder to open its Actions menu.",
     "Hold Circle to cancel a copy; half-written files are cleaned up.",
-    "Multi-select files, then copy, cut or delete them all at once.",
-    "Archives open like folders: zip, 7z, RAR and more.",
-    "The viewer is picked from what is inside a file, not its name.",
-    "Back up save data to USB, and sign saves for this console and user.",
-    "FTP server: pick Read-only to just browse and download.",
-    "Wiiload or ps3load sends homebrew from your PC and installs it for you.",
+    "Press Square and Triangle together to save a screenshot as a PNG.",
+    "While something loads, Square and Triangle go back and forth through these tips.",
+    "Screenshots are saved in GodModePS3/screenshots/ on the hard disk.",
+    "Multi-select files with Square, then copy, cut or delete them all at once.",
+    "Select all, deselect all and invert selection are in Actions > Select.",
+    "Info on a folder shows its total size.",
+    "Disk usage gives each item in a folder a bar and a percentage of the folder's total.",
+    "The text editor and hex editor (for raw bytes) only write your edits when you save.",
+    "Copy a file, then pick another and use Actions > View / edit > Compare with the copied file (hex).",
+    "The hex comparison puts both files side by side and draws the bytes that differ in red.",
+    "To zip a file, a folder or your marked items, look in the Actions menu.",
+    "Archives open like folders: zip, 7z, RAR and many game formats.",
+    "The app looks inside a file to pick the right viewer, so a wrong file name does not matter.",
+    "PS3, PS1, DVD and Blu-ray images (.iso) open like folders.",
+    "Wii, GameCube and Wii U disc images open like folders too.",
+    "You can look inside a zip file without unpacking it: open it like a folder.",
+    "Images open as PNG, JPEG, GIF, BMP, TGA, PSD and many console texture formats.",
+    "The audio player fast-forwards and rewinds.",
+    "Tracker music files (.mod, .s3m, .xm, .it) play right in the file browser.",
+    "MIDI files play through SoundFonts (banks of instrument sounds).",
+    "Mobiclip, THP and Flipnote videos play with sound.",
+    "MilkDrop presets move to the music in the audio player.",
+    "PDF and EPUB files open as text you can read on the TV.",
+    "Search inside a file: press Square in the hex viewer or the text viewer.",
+    "In the hex viewer you can search for text or for bytes typed as hex.",
+    "In the hex viewer, Triangle jumps to the end of the file, and from there back to the start.",
+    "Copying from a disc carries on past read errors and lists what it could not read.",
+    "Up to 8 USB drives work at once, hubs and card readers included.",
+    "The PS3 itself only reads FAT32 drives. This app reads exFAT and NTFS ones as well.",
+    "exFAT drives can be read and written. NTFS drives are read-only here.",
+    "Linux and Mac drives (ext2/3/4, HFS+, APFS, XFS, OpenZFS) open read-only.",
+    "Plug in a USB drive while the drive list is open: it shows up by itself.",
+    "A USB drive that doesn't show up? START > Console > USB drives says what the console sees.",
+    "START > Tools can format a USB drive the PS3 can't read as FAT32.",
+    "FAT32 drives can't hold files of 4 GB or more; exFAT drives can.",
+    "A big USB hard disk may need a powered hub: the PS3's ports don't give much power.",
+    "Games, saves and packages must be on a drive the PS3 itself reads: the hard disk or FAT32.",
+    "Disk images and drive partitions open like folders.",
+    "Copy, cut and paste work between drives, for example from USB to the hard disk.",
+    "Installed games are in hdd0:/game, one folder for each title.",
+    "PARAM.SFO holds a game's name, ID and version. Open one to read it.",
+    "Save data can be backed up to USB in the layout the XMB reads (PS3/SAVEDATA).",
+    "A save restored for another user can be signed again for that user.",
+    "Resigning a save writes your console, user and account into it. Keep the original.",
+    "Some games keep their own checks inside a save, so not every resigned save is accepted.",
+    "Back up your saves before you try anything new with them.",
+    "A PKG opens like a folder, so you can look inside it before you install it.",
+    "Mark several packages, then pick Install the marked packages in the Actions menu.",
+    "Packages are handed to the XMB, which does the installing.",
+    "A queued package shows up on the XMB as an Install bubble once you leave the app.",
+    "Dump the disc in the drive from START > Games and saves.",
+    "A disc can be dumped as a folder of files or as an image of its sectors.",
+    "A dump shows a percentage while it runs.",
+    "Hold Circle to stop a disc dump.",
+    "A disc image gets its MD5 written next to it, to compare with a known-good dump.",
+    "A clean disc image can be checked against Redump's list of known-good dumps.",
+    "Redump's list is downloaded once and kept on the hard disk.",
+    "A PS3 game's image stays encrypted with the disc's own key. That is how Redump lists it as well.",
+    "Dumps to a FAT32 drive are split into parts when a file is over 4 GB.",
+    "A disc image can be mounted as the disc in the drive on firmware with Cobra.",
+    "To take a mounted image out again, use START > Games and saves > Eject the mounted disc image.",
+    "Launch a game or homebrew app from START > Launch a game or app.",
+    "Add an app to HOME menu favourites from its Actions menu, and start it from there next time.",
+    "System flash is protected: looking and copying from it is always safe.",
+    "The system flash stays locked until you enter the Konami code.",
+    "The brick guard refuses to change files the console needs to start.",
+    "The coloured tag in the top bar (SAFE at first) shows how much the app is allowed to change.",
+    "Lock risky options again from the START menu when you are done with them.",
+    "Never switch the console off while it writes to the system flash.",
+    "The Console menu shows the firmware, the model and what the console allows programs to do.",
+    "Your console's IDs are never shown on screen and never sent anywhere.",
+    "START > Console > Temperatures shows how hot the CELL and the RSX are.",
+    "A PS3 that runs hot is often just dusty. Check the vents first.",
+    "The FTP server lets your computer reach the PS3's files. Pick Read-only to just browse and download.",
+    "In FTP Read/write mode, files can be uploaded, renamed and deleted.",
+    "The FTP install server unpacks the archives you upload, to install apps.",
+    "FTP and Wiiload only accept connections from your home network, not the internet.",
+    "The FTP server has no password, so only use it on a network you trust.",
+    "An FTP upload only replaces the old file when it is complete.",
+    "ps3load and Wiiload send programs, packages and files from your computer to the PS3.",
+    "A .self sent with ps3load can be started straight away.",
+    "A cable is much faster than the PS3's Wi-Fi for FTP.",
+    "Miis open from files on your drives, drawn with their faces and bodies.",
+    "A Mii can be shown as a QR code for Mii Maker on a 3DS or Wii U.",
+    "Mii files from a 3DS or Wii U (.cfsd, .ffsd) open as well.",
+    "Sketchpad works with a stick, a mouse, a pen tablet or the uDraw tablet.",
+    "In Sketchpad, a DualShock 3 draws thicker the harder you press Cross.",
+    "A pen tablet's eraser end erases in Sketchpad.",
+    "Sketchpad: Square undoes, Triangle changes the colour, L1 changes the pen size.",
+    "The IR remote tool controls a TV through a network IR blaster: the PS3 has no infrared of its own.",
+    "The top bar has a clock, so you can check the time while you browse.",
+    "The alarm clock beeps and blinks the power light.",
+    "The alarm clock also has a Sleep timer that plays white noise.",
+    "This app comes with a scientific calculator.",
+    "Clock and calendar has a month view.",
+    "The controller test shows every button, stick and trigger, and how hard you press.",
+    "The safe zone test shows which edges of the picture your TV cuts off.",
+    "The screen test fills the TV with plain colours, so dead pixels stand out.",
+    "In the screen test, Square hides the line of text.",
+    "The memory test writes patterns over free memory and reads them back.",
     "Settings has colour themes; pick one that suits your screen.",
-    "Settings > Screensaver sets when the screen saver starts.",
-    "The calculator, clock, alarm and sketchpad are in the HOME menu.",
-    "Install packages, dump discs and mount disc images from the HOME menu.",
+    "Sound effects and the power light effects can each be turned off.",
+    "Settings > Screensaver sets when the screensaver starts.",
+    "Settings > Show the screensaver now starts it straight away.",
+    "Settings > Check for updates now looks for a new version whenever you ask.",
+    "Settings > Stick / motion pointer gives you an arrow to click with.",
+    "The hints along the bottom are buttons as well: point at one and press Cross.",
+    "Controllers, a USB keyboard, a mouse and the BD remote all work.",
+    "On a keyboard, the arrow keys move, Enter opens and Backspace goes back.",
+    "Consoles that confirm with Circle have Cross and Circle the other way round here as well.",
+    "Press Cross on a drive to open it; Circle goes back up.",
+    "D-Pad left and right move a whole page at a time.",
+    "R1 copies and L1 cuts the marked files. Paste them with the green Paste row.",
+    "Find files in this folder looks through all the folders inside it too.",
+    "Add a new file or folder from the Actions menu.",
+    "Renaming only changes the name: the app still knows what is inside the file.",
+    "Deleting always asks first, and it cannot be undone.",
+    "Try to delete something from a disc, and read what it says.",
+    "Try marking a file named Mark.",
+    "Try making a folder named pride and see what happens.",
+    "Some screens have a secret. The list of drives has one.",
+    "The last credits page has a hint.",
+    "Some tips are hints, not instructions. Try things.",
+    "START > Exit / power can go back to the XMB, restart the system or switch the console off.",
+    "A soft restart (LV2) is quicker than a full reboot.",
+    "GodModePS3 is a relative of GodModeWii and GodModeU, and opens most of the same files.",
+    "WAD, U8, RARC, BRRES, SARC and other Nintendo archives open like folders here as well.",
+    "Classic Mac disks (HFS), TiVo drives and Nintendo DS archives (NARC) can be looked into.",
+    "Music from GameCube, Wii and Wii U games plays in the audio player.",
+    "Keep a copy of anything you would miss somewhere other than the PS3.",
+    "Settings, themes and logs live in GodModePS3/ on the hard disk.",
+    "If something looks wrong on your TV, tell us on GitHub and say what kind of TV it is.",
 };
+
+/* The tip on the splash. A progress screen redraws often, so the tip holds still for 8 seconds; Square and Triangle page
+ * through them by hand while a load updates the splash. */
+#define N_TIPS (sizeof(TIPS) / sizeof(TIPS[0]))
+static unsigned tip; /* 1-based, 0 before the first splash */
+static u64 tip_at;
+static int tip_row;
+static bool tip_up;    /* a splash is on screen */
+static bool tip_two;   /* the tip on screen takes two rows */
+static int busy_depth; /* the loading box (below) covers the tip */
+static bool busy_shown;
+
+static void tip_draw(bool advance)
+{
+    u64 now = ticks_to_millisecs(gettime());
+    if (!tip)
+        tip = (unsigned)(now / 7) % N_TIPS + 1;
+    else if (advance && now - tip_at >= 8000)
+        tip++;
+    if (!tip_at || (advance && now - tip_at >= 8000)) tip_at = now;
+    char l1[160], l2[160] = "";
+    snprintf(l1, sizeof l1, "Tip: %s", TIPS[(tip - 1) % N_TIPS]);
+    int lim = g_cols - 4;
+    if ((int)strlen(l1) > lim) { /* too long for one row: break at a space */
+        int k = lim;
+        while (k > 0 && l1[k] != ' ')
+            k--;
+        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
+        l1[k] = '\0';
+    }
+    ui_color(C_MAGENTA, true);
+    ui_field(tip_row, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
+    if (l2[0] || tip_two)
+        ui_field(tip_row + 1, 0, g_cols - 1, "%*s%s", l2[0] ? (g_cols - (int)strlen(l2)) / 2 : 0, "", l2);
+    tip_two = l2[0] != 0;
+    ui_reset();
+}
+
+static void ui_tip_gone(void)
+{
+    tip_up = false;
+}
+
+/* Square and Triangle on a splash: the previous or the next tip, held for another 8 seconds. Only what calls this or
+ * ui_busy_tick during the load gets here, so a load that doesn't redraw reacts at its next redraw. */
+void ui_tip_keys(void)
+{
+    static u64 last;
+    if (!tip_up || !tip || (busy_depth && busy_shown)) return;
+    u64 now = ticks_to_millisecs(gettime());
+    if (now - last < 30) return;
+    last = now;
+    u32 k = input_loading_keys();
+    if (!k) return;
+    unsigned cur = (tip - 1) % N_TIPS;
+    cur = (k & WPAD_BUTTON_2) ? (cur + 1) % N_TIPS : (cur + N_TIPS - 1) % N_TIPS;
+    tip = cur + 1;
+    tip_at = now;
+    tip_draw(false);
+    fflush(stdout);
+}
 
 void ui_splash(const char *text)
 {
@@ -1080,38 +1268,17 @@ void ui_splash(const char *text)
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
-    static unsigned tip = 0;
-    static u64 tip_at;
-    u64 now = ticks_to_millisecs(gettime());
-    const unsigned nt = sizeof(TIPS) / sizeof(TIPS[0]);
-    if (!tip)
-        tip = (unsigned)(now / 7) % nt + 1;
-    else if (now - tip_at >= 8000)
-        tip++;
-    if (!tip_at || now - tip_at >= 8000) tip_at = now;
-    char l1[128], l2[128] = "";
-    snprintf(l1, sizeof l1, "Tip: %s", TIPS[(tip - 1) % nt]);
-    int lim = g_cols - 4;
-    if ((int)strlen(l1) > lim) { /* too long for one row: break at a space */
-        int k = lim;
-        while (k > 0 && l1[k] != ' ')
-            k--;
-        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
-        l1[k] = '\0';
-    }
-    ui_color(C_MAGENTA, true);
-    ui_field(r + 10, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
-    if (l2[0]) ui_field(r + 11, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
-    ui_reset();
+    tip_row = r + 10;
+    tip_two = false;
+    tip_draw(true);
+    tip_up = true;
 }
 
 /* ---------------------------------------------------------------- loading box */
 
-static int busy_depth;
 static u64 busy_start, busy_last;
 static char busy_what[48];
 static int busy_pct = -1, busy_frame;
-static bool busy_shown;
 
 void ui_busy_begin(const char *what)
 {
@@ -1185,6 +1352,7 @@ static void busy_draw(void)
 
 void ui_busy_tick(void)
 {
+    ui_tip_keys();
     if (!busy_depth) return;
     u64 now = gettime();
     if (ticks_to_millisecs(now - busy_start) < 400) return; /* quick loads show nothing */
@@ -1566,7 +1734,7 @@ static void saver_draw_frame(void)
     time_t t = time(NULL);
     struct tm tmv;
     char clock[24] = "";
-    if (t >= 1000000000 && localtime_r(&t, &tmv)) strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
+    if (t >= 1000000000 && localtime_r(&t, &tmv)) strftime(clock, sizeof(clock), ui_clock_24h() ? "%H:%M" : "%I:%M %p", &tmv);
     /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
     u8 *fb = screen_xfb();
     ui_bg(C_BLACK);
@@ -1620,4 +1788,13 @@ bool ui_saver_input(bool activity)
     }
     if (!saver_on && (saver_pending || (saver_min && now - saver_idle_since >= (u64)saver_min * 60000))) saver_begin();
     return saver_on;
+}
+
+/* The time format in the XMB's Date and Time Settings. */
+bool ui_clock_24h(void)
+{
+    static int c = -1;
+    s32 v = 0;
+    if (c < 0) c = sysUtilGetSystemParamInt(SYSUTIL_SYSTEMPARAM_ID_TIME_FORMAT, &v) == 0 && v == 1;
+    return c;
 }

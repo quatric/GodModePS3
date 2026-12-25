@@ -7,7 +7,7 @@ a text grid on the TV, a cursor, and every drive the console can reach, with sav
 By quatric & cmyksoda.
 
 > [!WARNING]
-> **This is an early version that has not been run on a real PS3 yet.** It runs in the RPCS3 emulator, where browsing,
+> **This is an early version that has hardly been run on a real PS3 yet.** It runs in the RPCS3 emulator, where browsing,
 > copying, the viewers, save backups, package queueing and the FTP server were tried. See [Not yet
 > tested](#not-yet-tested). Back up anything you care about before you point it at it.
 
@@ -27,7 +27,7 @@ XMB's *Package Manager*. Settings, themes, screenshots and dumps' logs are kept 
 | Drive | Path | Notes |
 | --- | --- | --- |
 | Hard disk | `hdd0:/` | Games, saves, users |
-| USB drives | `usb1:/` to `usb8:/` | What the system mounts: FAT32 |
+| USB drives | `usb1:/` to `usb8:/` | FAT32 through the system. exFAT (read and write) and NTFS (read-only) through GodModePS3's own code; ext2/3/4, HFS+, APFS, XFS and ZFS open read-only |
 | Card slots | `sd:/`, `ms:/`, `cf:/` | On models that have them |
 | Disc | `disc:/` | The disc in the Blu-ray drive, or a mounted disc image. Read-only |
 | Hard disk cache | `hdd1:/` | When it is mounted |
@@ -61,6 +61,11 @@ see [libps3input](https://github.com/quatric/libps3input).
   console, user and account.
 * **Packages:** see what a `.pkg` holds, and hand it to the XMB to install. A program can't install a package itself, so
   it is queued as an *Install* bubble or put where the Package Manager lists it.
+* **USB drives** show up by themselves when they are plugged in. *Console > USB drives* says what the console sees on each
+  port, and *Tools* can format a drive the PS3 can't read as FAT32. Games, saves to restore and packages have to be on a
+  drive the system itself reads.
+* **Redump:** a clean disc image, or one that is on a drive already, can be checked against Redump's lists.
+* **Quick actions** dump a disc with settings chosen once. **Covers** come from GameTDB, by the game's ID.
 * **Launch** games and apps from the hard disk, and keep favourites in the HOME menu.
 * `PARAM.SFO` viewer, console information, temperatures, soft restart, reboot and power off. The console's IDs (IDPS, PSID)
   are never shown or sent.
@@ -77,7 +82,10 @@ see [libps3input](https://github.com/quatric/libps3input).
   a `.self` is offered to start
 * **IR remote**, through a network IR blaster, since the PS3 has no infrared LED. See
   [libps3ir](https://github.com/quatric/libps3ir); its `irdb.dat` goes in `/dev_hdd0/GodModePS3/`
-* Sketchpad, alarm clock, calculator, calendar, screensaver, colour themes, controller and safe zone tests
+* Sketchpad (with the DualShock 3's pressure, USB pen tablets and the uDraw GameTablet), alarm clock, calculator, calendar,
+  screensaver and colour themes
+* Screen, memory, controller and safe zone tests
+* Search in the text and hex viewers
 
 ### FTP
 
@@ -94,13 +102,17 @@ Nothing here has been tried on a console, and RPCS3 can't stand in for one in th
   original
 * the raw storage, system flash, temperature and power calls
 * sound, video and MilkDrop speed
+* exFAT and NTFS USB drives and formatting: tried with disk images in RPCS3 and checked on a computer, not with a real
+  drive. HEN may refuse the raw access they need
+* pen tablets, the uDraw GameTablet and the power light
 
 Reports from real hardware are very welcome.
 
 ## What GodModeWii and GodModeU have that this doesn't
 
-NAND, MLC and SLC access, WAD and WUP installing, exFAT, NTFS and ext drives, audio CDs, voice memos and the GX 3D viewer
-need Nintendo's hardware or libraries that haven't been ported.
+NAND, MLC and SLC access, installing WADs, WUPs, IOSes and Wii Menu themes, memory cards, BootMii and burning DVDs need a
+Nintendo console. Audio CDs, voice memos, WebP pictures, writing to NTFS, the 3D model viewer and animated Wii banners
+(both drawn with the Wii's GX) haven't been ported.
 
 ## Building
 
@@ -118,7 +130,8 @@ make test     # the parts that don't need a console, on the computer
 
 GodModePS3 is released under the **GNU General Public License v3.0 or later** (see `LICENSE`). libps3input and libps3update
 are AGPL-3.0, libps3ir is Apache-2.0, unarr is LGPL-3.0 and projectM (`libpmsoft/projectm`, changes listed in
-`libpmsoft/CHANGES.md`) is LGPL-2.1-or-later. The MilkDrop presets keep their authors' names;
+`libpmsoft/CHANGES.md`) is LGPL-2.1-or-later. NTFS-3G (`libextfs/ntfs`) is
+GPL-2.0-or-later and FatFs (`libextfs/fatfs`) has its own BSD-style licence. The MilkDrop presets keep their authors' names;
 `libpmsoft/presets/README.md` says where they come from.
 
 GodModePS3 has nothing to do with Sony Interactive Entertainment.
@@ -146,6 +159,9 @@ It stands on a lot of other people's work. Thank you!
 
 * [dr_libs](https://github.com/mackron/dr_libs) (David Reid): WAV, MP3 and FLAC decoding
   * [minimp3](https://github.com/lieff/minimp3) (lieff)
+* [FatFs](http://elm-chan.org/fsw/ff/) (ChaN): exFAT and FAT32 drives, and formatting
+* [NTFS-3G](https://github.com/tuxera/ntfs-3g) (Szabolcs Szakacsits, Jean-Pierre Andre, Tuxera and others; GPL-2.0+):
+  NTFS drives, from the copy in webMAN MOD's libraries (Estwald and others' PS3 port)
 * [GodModeWii](https://github.com/quatric/GodModeWii) (quatric & cmyksoda): the code this port is made of, and all its
   credits
 * libpng, libjpeg, zlib, libogg, libvorbis, FAAD2 and mbedTLS (ps3libraries); zlib's deflate also makes the zips
@@ -170,6 +186,9 @@ It stands on a lot of other people's work. Thank you!
 * [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter) and
   [wad2bin](https://github.com/DarkMatterCore/wad2bin) (DarkMatterCore): the split DLC WAD layout, and finding the
   contents of a partial DLC WAD
+* [Redump](https://redump.info) and [GameTDB](https://www.gametdb.com): the lists of known-good dumps and the covers,
+  downloaded when asked for
+* the Linux kernel's `hid-udraw-ps3` driver (Bastien Nocera): the uDraw GameTablet's report
 * [jaames' mii-qr.py](https://gist.github.com/jaames/96ce8daa11b61b758b6b0227b55f9f78): how the 3DS / Wii U Mii QR code
   is encrypted; [3dbrew](https://www.3dbrew.org/wiki/Mii): their Mii format;
   [MiiJS](https://www.npmjs.com/package/miijs) (Stewared, ISC): the Wii to 3DS face features

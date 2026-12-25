@@ -9,6 +9,7 @@
 
 #include "update.h"
 #include "app.h"
+#include "ftp.h"
 #include "ui.h"
 #include "input.h"
 
@@ -27,9 +28,46 @@ void update_start(int argc, char **argv)
     PS3UPDATE_Start("quatric", "GodModePS3", GMW_VERSION);
 }
 
+static int update_dialog(void);
+
+int update_check_now(void)
+{
+    char text[160];
+    if (!ftp_net_start()) return 1;
+    PS3UPDATE_Wait(30000); /* the start-up check, if it is still running */
+    PS3UPDATE_TakeNotice();
+    ui_splash("Checking for updates...");
+    if (PS3UPDATE_Start("quatric", "GodModePS3", GMW_VERSION) < 0) {
+        ui_message("UPDATE", C_RED, "The check couldn't be started.");
+        return 1;
+    }
+    while (PS3UPDATE_State() == PS3UPDATE_CHECKING) {
+        ui_tip_keys();
+        if (g_quit_request || input_cancel_held()) {
+            PS3UPDATE_Cancel();
+            ui_message("UPDATE", C_YELLOW, "Cancelled.");
+            return 1;
+        }
+        usleep(16000);
+    }
+    ps3update_state st = PS3UPDATE_State();
+    if (st == PS3UPDATE_AVAILABLE) return update_dialog();
+    snprintf(text, sizeof(text), "There is no release newer than this version (%s).", GMW_VERSION);
+    ui_message("UPDATE", st == PS3UPDATE_UP_TO_DATE ? C_GREEN : C_RED,
+               st == PS3UPDATE_UP_TO_DATE ? text
+                                          : "No answer about a newer version: the network or GitHub can't be reached, or "
+                                            "there is no release yet.");
+    return 1;
+}
+
 int update_poll(void)
 {
-    if (!PS3UPDATE_TakeNotice()) return 0;
+    return PS3UPDATE_TakeNotice() ? update_dialog() : 0;
+}
+
+static int update_dialog(void)
+{
+    PS3UPDATE_TakeNotice();
 
     char text[320];
     snprintf(text, sizeof(text), "%s\n\n%s", PS3UPDATE_Message(),

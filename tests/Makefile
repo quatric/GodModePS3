@@ -9,9 +9,9 @@ TLS     := aes cipher cipher_wrap constant_time hmac_drbg md platform_util sha1 
 all: $(B)/unit
 	TEST_TMP=$(abspath $(B)) $(B)/unit
 
-$(B)/unit: unit.c ../source/sfo.c ../source/pkgfmt.c ../source/bunzip.c ../source/ps3/ps3sign.c ../source/pfd/pfd.c ../source/pfd/pfd_files.c test_mbedtls.h Makefile
+$(B)/unit: unit.c ../source/sfo.c ../source/pkgfmt.c ../source/bunzip.c ../source/redumpdat.c ../source/ps3/ps3sign.c ../source/pfd/pfd.c ../source/pfd/pfd_files.c test_mbedtls.h Makefile
 	@mkdir -p $(B)
-	$(CC) $(CFLAGS) -Wno-unused-parameter unit.c ../source/sfo.c ../source/pkgfmt.c ../source/bunzip.c ../source/ps3/ps3sign.c \
+	$(CC) $(CFLAGS) -Wno-unused-parameter unit.c ../source/sfo.c ../source/pkgfmt.c ../source/bunzip.c ../source/redumpdat.c ../source/ps3/ps3sign.c \
 	    ../source/pfd/pfd.c ../source/pfd/pfd_files.c $(foreach t,$(TLS),$(wildcard $(MBEDTLS)/library/$(t).c)) -o $@
 
 .PHONY: all

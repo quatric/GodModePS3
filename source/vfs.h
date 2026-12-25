@@ -132,6 +132,19 @@ bool vfs_mkdir(const char *path);
 bool vfs_remove(const char *path, bool is_dir); /* empty dirs only */
 bool vfs_rename(const char *from, const char *to);
 
+/* True for a file the system itself can open; false on a drive only this app can read (exFAT, NTFS) or in an archive. */
+bool vfs_system_sees(const char *path);
+
+/* Making a USB drive FAT32, on one partition. The size is 0 when it can't be done: the system has the drive mounted
+ * already (so it is FAT32), or its sectors can't be written here. */
+u64 vfs_usb_format_size(int dev);
+bool vfs_usb_format(int dev, const char *label, void (*progress)(u64 written, void *), void *ctx);
+
+/* USB drives come and go: true when the ones the system sees aren't those vfs_remount() found last. */
+bool vfs_usb_changed(void);
+bool vfs_usb_any(void);                    /* a drive is plugged in, readable or not */
+void vfs_usb_report(char *out, size_t n); /* what the system says about each port, for the screen */
+
 /* Raw bytes of a USB drive (its slot) or of the disc (RAW_DISC). A size of 0: nothing there, or not allowed. */
 bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len);
 u64 vfs_usb_raw_size(int slot);

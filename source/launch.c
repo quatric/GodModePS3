@@ -34,6 +34,10 @@ bool launch_program(const char *path)
         ui_message("LAUNCH", C_RED, "The program can't be found.");
         return false;
     }
+    if (!vfs_system_sees(path)) {
+        ui_message("LAUNCH", C_YELLOW, "The PS3 can only start programs from the hard disk or a FAT32 drive. Copy it there first.");
+        return false;
+    }
     snprintf(target, sizeof(target), "%s", real);
     return true;
 }

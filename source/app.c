@@ -18,12 +18,14 @@
 #include "calc.h"
 #include "padtest.h"
 #include "safezone.h"
+#include "hwtest.h"
 #include "clock.h"
 #include "vfs.h"
 #include "filetools.h"
 #include "zipwrite.h"
 #include "favorites.h"
 #include "search.h"
+#include "viewfind.h"
 #include "mime.h"
 #include "launch.h"
 #include "ops.h"
@@ -218,8 +220,11 @@ static int clock_minute(char *out, size_t n)
         snprintf(out, n, "--:--");
         return -1;
     }
-    snprintf(out, n, "%d:%02d %s", tmv.tm_hour % 12 ? tmv.tm_hour % 12 : 12, tmv.tm_min,
-             tmv.tm_hour < 12 ? "AM" : "PM");
+    if (ui_clock_24h())
+        snprintf(out, n, "%02d:%02d", tmv.tm_hour, tmv.tm_min);
+    else
+        snprintf(out, n, "%d:%02d %s", tmv.tm_hour % 12 ? tmv.tm_hour % 12 : 12, tmv.tm_min,
+                 tmv.tm_hour < 12 ? "AM" : "PM");
     return tmv.tm_hour * 60 + tmv.tm_min;
 }
 
@@ -443,7 +448,8 @@ static int home_list(int *out)
 {
     int n = 0;
     for (int i = 0; i < DEV_COUNT; i++)
-        if (g_devs[i].always_show || g_devs[i].mounted) out[n++] = i;
+        if (g_devs[i].always_show || g_devs[i].mounted || g_devs[i].note[0] || (i == DEV_USB0 && !vfs_usb_any()))
+            out[n++] = i;
     return n;
 }
 
@@ -491,7 +497,7 @@ static void draw_home(void)
         else if (d->note[0])
             snprintf(note, sizeof(note), "%s", d->note);
         else if (!d->mounted)
-            snprintf(note, sizeof(note), "not detected");
+            snprintf(note, sizeof(note), devs[idx] == DEV_USB0 ? "none found: plug one in" : "not detected");
         else if (vfs_is_virtual(devs[idx]))
             snprintf(note, sizeof(note), "%s", d->note);
         else if (d->exfat)
@@ -533,9 +539,11 @@ static void hexview(const char *path)
         vfs_close(&f);
         return;
     }
-    u64 off = 0;
+    u64 off = 0, hit = 0;
+    int hit_len = 0; /* the last search match, shown in yellow */
     bool redraw = true;
     int got = 0;
+    static viewfind_t find; /* kept between files, for Find next */
 
     for (;;) {
         if (redraw) {
@@ -560,15 +568,33 @@ static void hexview(const char *path)
                 printf("%08llX ", (unsigned long long)(off + base));
                 ui_color(C_WHITE, false);
                 for (int c = 0; c < per; c++) {
+                    u64 at = off + base + c;
+                    bool lit = hit_len && at >= hit && at < hit + hit_len;
+                    if (lit) {
+                        ui_bg(C_YELLOW);
+                        ui_color(C_BLACK, false);
+                    }
                     if (base + c < got)
-                        printf("%02X ", buf[base + c]);
+                        printf("%02X", buf[base + c]);
                     else
-                        printf("   ");
+                        printf("  ");
+                    if (lit) {
+                        ui_bg(C_BLACK);
+                        ui_color(C_WHITE, false);
+                    }
+                    putchar(' ');
                 }
-                ui_color(C_YELLOW, false);
                 for (int c = 0; c < per && base + c < got; c++) {
                     u8 b = buf[base + c];
+                    u64 at = off + base + c;
+                    bool lit = hit_len && at >= hit && at < hit + hit_len;
+                    if (lit) {
+                        ui_bg(C_YELLOW);
+                        ui_color(C_BLACK, false);
+                    } else
+                        ui_color(C_YELLOW, false);
                     putchar(b >= 32 && b < 127 ? b : '.');
+                    if (lit) ui_bg(C_BLACK);
                 }
             }
             ui_reset();
@@ -576,7 +602,7 @@ static void hexview(const char *path)
             ui_fmt_size(tsz, sizeof(tsz), f.size);
             ui_color(C_CYAN, true);
             ui_field(rows - 3, 1, cols - 2, "Offset %08llX / %s", (unsigned long long)off, tsz);
-            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x16 pages  B Close");
+            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x16 pages  1 Search  2 End/start  B Close");
             ui_reset();
             redraw = false;
         }
@@ -593,6 +619,21 @@ static void hexview(const char *path)
         if (p & WPAD_BUTTON_LEFT) o = o >= page ? o - page : 0;
         if (p & WPAD_BUTTON_PLUS) o += page * 16;
         if (p & WPAD_BUTTON_MINUS) o = o >= page * 16 ? o - page * 16 : 0;
+        /* #65: 2 jumps to the end of the file, and from there back to the start */
+        if (p & WPAD_BUTTON_2) o = off >= last ? 0 : last;
+        if (p & WPAD_BUTTON_1) {
+            bool next;
+            if (viewfind_ask(&find, true, &next)) {
+                u64 at, from = hit_len && next ? hit + 1 : off;
+                if (viewfind_file(&f, from, &find, &at)) {
+                    hit = at;
+                    hit_len = find.len;
+                    o = at / per * per;
+                    o = o >= (u64)per * 2 ? o - per * 2 : 0; /* a couple of lines above it */
+                }
+            }
+            redraw = true;
+        }
 
         if (o > last) o = last;
         if (o != off) {
@@ -712,9 +753,10 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
     }
     lines[nl] = got; /* sentinel (cap always leaves room) */
 
-    u32 top = 0;
-    bool redraw = true;
+    u32 top = 0, hit_line = (u32)-1, hit_at = 0;
+    bool redraw = true, hit_on = false;
     char row_text[256];
+    static viewfind_t find; /* kept between files, for Find next */
     for (;;) {
         if (redraw) {
             ui_clear();
@@ -746,7 +788,15 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
                     }
                 }
                 row_text[k] = '\0';
+                if (hit_on && li == hit_line) {
+                    ui_bg(C_YELLOW);
+                    ui_color(C_BLACK, false);
+                }
                 ui_field(2 + r, 1, width, "%s", row_text);
+                if (hit_on && li == hit_line) {
+                    ui_bg(C_BLACK);
+                    ui_color(C_WHITE, true);
+                }
             }
             ui_reset();
 
@@ -756,7 +806,7 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
             ui_color(C_CYAN, true);
             ui_field(rows - 3, 1, cols - 2, "Line %u / %u  (%d%%)   %s%s", (unsigned)(top + 1), (unsigned)nl, pct, tsz,
                      truncated ? "  - first 1 MiB shown" : "");
-            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x10 pages  B Close");
+            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x10 pages  1 Search  2 End/start  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();
@@ -770,6 +820,28 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
         if (p & WPAD_BUTTON_LEFT) t = t > (u32)(L - 1) ? t - (L - 1) : 0;
         if (p & WPAD_BUTTON_PLUS) t += (L - 1) * 10;
         if (p & WPAD_BUTTON_MINUS) t = t > (u32)((L - 1) * 10) ? t - (L - 1) * 10 : 0;
+        if (p & WPAD_BUTTON_2) t = top >= last ? 0 : last; /* #65: the end, and back to the start */
+        if (p & WPAD_BUTTON_1) {
+            bool next;
+            if (viewfind_ask(&find, false, &next)) {
+                u32 at, from = hit_on ? (next ? hit_at + 1 : hit_at) : (top < nl ? lines[top] : 0);
+                if (viewfind_mem(buf, got, from, &find, &at)) {
+                    u32 lo = 0, hi = nl; /* the wrapped line that holds the match */
+                    while (hi - lo > 1) {
+                        u32 mid = (lo + hi) / 2;
+                        if (lines[mid] <= at)
+                            lo = mid;
+                        else
+                            hi = mid;
+                    }
+                    hit_on = true;
+                    hit_at = at;
+                    hit_line = lo;
+                    t = lo > 2 ? lo - 2 : 0;
+                }
+            }
+            redraw = true;
+        }
 
         if (t > last) t = last;
         if (t != top) {
@@ -1083,6 +1155,8 @@ enum {
     A_WADSPLIT,
     A_PKG,
     A_ISO,
+    A_REDUMP,
+    A_COVER,
     A_INFO,
     A_USAGE,
     A_HEX,
@@ -1210,7 +1284,7 @@ static const short action_rank[A_COUNT] = {
     [A_REPLACE] = 105,   [A_INJECT] = 106,   [A_ALL] = 200,       [A_NONE] = 201,     [A_INVERT] = 202,
     [A_OPEN] = 300,      [A_ZIP] = 301,      [A_SEARCH] = 302,    [A_MKFILE] = 303,   [A_USAGE] = 304,
     [A_TITLEINFO] = 305, [A_WADDUMP] = 306,  [A_WADSPLIT] = 307,  [A_FAV] = 308,      [A_REFRESH] = 309,
-    [A_PHOTO] = 310,
+    [A_PHOTO] = 310,     [A_REDUMP] = 311,   [A_COVER] = 312,
 };
 
 /* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
@@ -1360,6 +1434,15 @@ static void actions_menu(void)
         items[n] = "Mount as the disc in the drive (Cobra)";
         en[n] = !vfs_is_archive(cwd);
         code[n++] = A_ISO;
+        items[n] = "Check the image with Redump";
+        en[n] = true;
+        code[n++] = A_REDUMP;
+    }
+    char game_id[10];
+    if (on_entry && !nmarks && covers_id(ents[e].name, game_id)) {
+        items[n] = "Show the game's cover (GameTDB)";
+        en[n] = true;
+        code[n++] = A_COVER;
     }
 
     items[n] = "Info / folder size";
@@ -1537,6 +1620,14 @@ static void actions_menu(void)
             reload_keep();
         }
         break;
+    case A_REDUMP:
+        redump_check_file(ep);
+        reload_keep();
+        break;
+    case A_COVER:
+        if (covers_id(ents[e].name, game_id)) covers_show(game_id);
+        reload_keep();
+        break;
     case A_USAGE:
         usage_browse(cwd);
         reload_keep();
@@ -1690,12 +1781,61 @@ static bool favorites_menu(void)
     }
 }
 
+static void usb_report(void);
+static void format_progress(u64 written, void *ctx)
+{
+    (void)written, (void)ctx;
+    ui_busy_tick();
+}
+
+/* START > Tools > Format a USB drive as FAT32: only the drives the system hasn't mounted. */
+static void format_menu(void)
+{
+    static const char *const FT = "FORMAT A USB DRIVE";
+    const char *items[USB_SLOTS];
+    char text[USB_SLOTS][100], sz[24], q[600];
+    int devs[USB_SLOTS], n = 0;
+    ui_splash("Looking for drives...");
+    vfs_remount();
+    for (int d = DEV_USB0; d < DEV_USB0 + USB_SLOTS; d++) {
+        u64 size = vfs_usb_format_size(d);
+        if (!size) continue;
+        ui_fmt_size(sz, sizeof(sz), size);
+        snprintf(text[n], sizeof(text[n]), "%s: %s, %.40s", g_devs[d].name, sz, g_devs[d].note[0] ? g_devs[d].note : "unreadable");
+        items[n] = text[n];
+        devs[n++] = d;
+    }
+    if (!n) {
+        ui_message(FT, C_GREEN,
+                   "There is no USB drive that needs it. A drive the PS3 already reads is FAT32 and isn't offered here; only "
+                   "one in another format (exFAT, NTFS, ext, unreadable...) is.\n\nIf yours should be here, see START > "
+                   "Console > USB drives.");
+        return;
+    }
+    int r = ui_menu("FORMAT WHICH DRIVE?", items, NULL, n, 0);
+    if (r < 0) return;
+    int dev = devs[r];
+    snprintf(q, sizeof(q),
+             "%s\n\nFormat it as FAT32, as one partition?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every "
+             "file. Copy off what you want to keep first.",
+             text[r]);
+    if (!ui_confirm(FT, C_RED, q)) return;
+    snprintf(q, sizeof(q), "Last chance: erase everything on %s and format it?", g_devs[dev].name);
+    if (!ui_confirm(FT, C_RED, q)) return;
+    ui_busy_begin("Formatting...");
+    bool ok = vfs_usb_format(dev, "PS3 USB", format_progress, NULL);
+    ui_busy_end();
+    ui_message(ok ? "FORMATTED" : FT, ok ? C_GREEN : C_RED,
+               ok ? "The drive is FAT32 now, and empty. Unplug it and plug it in again, so that the PS3 itself finds it."
+                  : "The drive couldn't be formatted: it can't be written, or is too small or too big for FAT32.");
+}
+
 static bool system_menu(void)
 {
     enum {
         M_LOCK, M_REMOUNT, M_FTP, M_WIILOAD, M_MIIS, M_DRAW, M_IR, M_SFX, M_SAVER, M_SAVER_NOW, M_ALARM, M_CALC,
         M_SAFEZONE, M_PADTEST, M_CLOCK, M_THEME, M_ABOUT, M_LAUNCH, M_XMB, M_RESTART, M_REBOOT, M_POWER, M_FAV,
-        M_POINTER, M_DISC, M_SAVES, M_PKGS, M_UMOUNT, M_BLIND, M_CONSOLE, M_TEMPS,
+        M_POINTER, M_DISC, M_SAVES, M_PKGS, M_UMOUNT, M_BLIND, M_CONSOLE, M_TEMPS, M_USB, M_SCREENTEST, M_MEMTEST, M_LIGHT, M_FORMAT, M_QUICK, M_UPDATE,
     };
 
     /* HOME holds the file and network essentials and the groups; B goes back to HOME and HOME closes the menu
@@ -1726,7 +1866,7 @@ static bool system_menu(void)
         case G_HOME:
             ITEM("FTP server", M_FTP);
             ITEM("Wiiload / ps3load (receive programs and files)", M_WIILOAD);
-            ITEM("Remount drives (USB / cards / disc)", M_REMOUNT);
+            ITEM("Remount drives (USB / disc)", M_REMOUNT);
             fav_reload();
             if (fav_count()) ITEM("Favorite apps", M_FAV);
             if (risk_any_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
@@ -1739,6 +1879,7 @@ static bool system_menu(void)
             break;
         case G_TITLES:
             ITEM("Dump the disc in the drive...", M_DISC);
+            ITEM("Quick actions (disc dumps with no questions)...", M_QUICK);
             ITEM("Save data (back up, restore, resign)...", M_SAVES);
             ITEM("Install packages (PKG)...", M_PKGS);
             ITEM("Eject the mounted disc image (Cobra)", M_UMOUNT);
@@ -1746,6 +1887,7 @@ static bool system_menu(void)
         case G_CONSOLE:
             ITEM("Console information", M_CONSOLE);
             ITEM("Temperatures", M_TEMPS);
+            ITEM("USB drives (what the console sees)", M_USB);
             ITEM(g_devs[DEV_BLIND].mounted ? "Unmount the writable system flash (dev_blind)"
                                            : "Mount the system flash writable (dev_blind)",
                  M_BLIND);
@@ -1757,7 +1899,10 @@ static bool system_menu(void)
             ITEM("Alarm clock", M_ALARM);
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
+            ITEM("Format a USB drive as FAT32...", M_FORMAT);
             ITEM("Safe zone test (TV overscan, corners)", M_SAFEZONE);
+            ITEM("Screen test (dead pixels, gradients, motion)", M_SCREENTEST);
+            ITEM("Memory test", M_MEMTEST);
             ITEM("Controller test (buttons, sticks, triggers)", M_PADTEST);
             break;
         case G_SETTINGS:
@@ -1772,9 +1917,13 @@ static bool system_menu(void)
                 snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
+            ITEM(wiilight_enabled() ? "Power light effects: ON (select to turn off)"
+                                    : "Power light effects: OFF (select to turn on)",
+                 M_LIGHT);
             ITEM(ptr_ir_enabled() ? "Stick / motion pointer: ON (select to turn off)"
                                   : "Stick / motion pointer: OFF (select to turn on)",
                  M_POINTER);
+            ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
         default:
@@ -1814,7 +1963,7 @@ static bool system_menu(void)
         case M_POINTER:
             ptr_ir_set_enabled(!ptr_ir_enabled());
             status(C_GREEN,
-                   ptr_ir_enabled() ? "Stick / motion pointer on." : "Stick / motion pointer off (saved on the card).");
+                   ptr_ir_enabled() ? "Stick / motion pointer on." : "Stick / motion pointer off (saved).");
             return false;
         case M_LOCK:
             risk_lock();
@@ -1859,6 +2008,9 @@ static bool system_menu(void)
         case M_CONSOLE:
             ps3info_show();
             break;
+        case M_USB:
+            usb_report();
+            break;
         case M_TEMPS:
             ps3info_temps();
             break;
@@ -1894,8 +2046,8 @@ static bool system_menu(void)
             k = ui_menu("SCREENSAVER", times, NULL, 6, k < 6 ? k : 0);
             if (k < 0) break;
             ui_saver_set_minutes(MIN[k]);
-            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)."
-                                               : "Screensaver off (saved on the card).");
+            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved)."
+                                               : "Screensaver off (saved).");
             break;
         }
         case M_SAVER_NOW:
@@ -1904,7 +2056,7 @@ static bool system_menu(void)
         case M_SFX:
             sfx_set_enabled(!sfx_enabled()); /* saved on the card (hdd0:/GodModePS3/sfx_on) */
             sfx_play(SFX_CLICK);
-            status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
+            status(C_GREEN, sfx_enabled() ? "Sound effects on (saved)." : "Sound effects off.");
             return false;
         case M_SAVES:
             ps3save_menu();
@@ -1940,6 +2092,26 @@ static bool system_menu(void)
         case M_CALC:
             calc_run();
             return false;
+        case M_FORMAT:
+            format_menu();
+            return false;
+        case M_QUICK:
+            ps3disc_quick();
+            return false;
+        case M_UPDATE:
+            if (update_check_now() == 2) return true;
+            return false;
+        case M_SCREENTEST:
+            screentest_run();
+            return false;
+        case M_MEMTEST:
+            memtest_run();
+            return false;
+        case M_LIGHT:
+            wiilight_set_enabled(!wiilight_enabled());
+            status(C_GREEN, wiilight_enabled() ? "The power light blinks while things load (saved)."
+                                               : "The power light is left alone (saved).");
+            break;
         case M_SAFEZONE:
             safezone_run();
             return false;
@@ -1992,15 +2164,43 @@ static bool system_menu(void)
 
 /* ---------------------------------------------------------------- main loop */
 
+/* What the console says about its USB ports: enough to tell a drive it can't see from one it can't read. */
+static void usb_report(void)
+{
+    static char m[2000];
+    ui_splash("Asking about the USB ports...");
+    vfs_usb_report(m, sizeof(m) - 260);
+    snprintf(m + strlen(m), sizeof(m) - strlen(m),
+             "\nThe PS3 itself reads FAT32 drives. A drive that isn't listed isn't seen by the console at all: try another "
+             "port, or a powered hub for a hard disk.");
+    ui_message("USB DRIVES", C_CYAN, m);
+}
+
+/* A drive was plugged in or taken out while the drive list is on the screen. */
+static bool usb_watch(void)
+{
+    static u64 last;
+    u64 now = ticks_to_millisecs(gettime());
+    if (cwd[0] || now - last < 1500) return false;
+    last = now;
+    if (!vfs_usb_changed()) return false;
+    vfs_remount();
+    input_flush();
+    status(C_GREEN, vfs_usb_any() ? "The USB drives changed: list updated." : "The USB drive was taken out.");
+    return true;
+}
+
 static void open_drive(int dev)
 {
     vfs_dev *d = &g_devs[dev];
     if (!d->mounted) {
         char why[160];
         snprintf(why, sizeof(why), "%s%s%s", d->name, d->note[0] ? ": " : " is not available.", d->note);
-        if (!d->note[0])
-            snprintf(why, sizeof(why),
-                     "Nothing detected here. Insert a card or drive and use \"Remount drives\" in the HOME menu.");
+        if (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS) {
+            usb_report();
+            return;
+        }
+        if (!d->note[0]) snprintf(why, sizeof(why), "Nothing detected here. Put a disc in the drive.");
         ui_message("NOT AVAILABLE", C_YELLOW, why);
         return;
     }
@@ -2072,7 +2272,10 @@ int app_run(void)
             dirty = true;
             continue;
         }
-        if (!p) continue;
+        if (!p) {
+            if (usb_watch()) dirty = true, cursor_only = false;
+            continue;
+        }
         status_msg[0] = '\0';
         dirty = true;
         cursor_only = !(p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT));

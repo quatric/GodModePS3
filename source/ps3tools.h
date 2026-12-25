@@ -15,6 +15,16 @@ bool ps3iso_unmount(void);
 
 /* The disc in the drive (ps3disc.c): its files, or a sector image. */
 void ps3disc_menu(void);
+/* Dumps set up once (what, where to, what to do about bad sectors) and then run with no questions. */
+void ps3disc_quick(void);
+
+/* Redump's lists of known-good dumps (redump.c). */
+void redump_offer(bool ps3, u64 size, const char *sha1); /* after a clean dump: asks first */
+void redump_check_file(const char *path);                /* an image that is there already */
+
+/* Box art from GameTDB (covers.c). */
+bool covers_id(const char *name, char id[10]); /* the game ID in a file or folder name */
+void covers_show(const char *id);
 
 /* Save data (ps3save.c): back up, restore, sign for this console and user. */
 void ps3save_menu(void);

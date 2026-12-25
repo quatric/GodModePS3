@@ -1,37 +1,20 @@
 #ifndef WIILIGHT_H
 #define WIILIGHT_H
 
-/* GodModeWii flashes the Wii's disc slot light. The Wii U has no light a homebrew app can drive, so
- * these do nothing here (the calls stay so the shared code reads the same). */
+/* GodModeWii flashes the Wii's disc slot light; here it is the PS3's power light. It blinks slowly while something
+ * loads, fast for an alarm or a warning, and goes back to steady green. (The names are GodModeWii's, for the shared
+ * code.) */
 
 #include <stdbool.h>
 
 enum { WL_BUSH_WARBLER = 0, WL_DISC_OPEN = 2, WL_DISC_CLOSE = 3, WL_BLINK3 = 4 };
 
-static inline void wiilight_init(void) {}
-static inline void wiilight_load_setting(void) {}
-static inline void wiilight_shutdown(void) {}
-static inline void wiilight_off(void) {}
-static inline void wiilight_glow(int level)
-{
-    (void)level;
-}
-static inline void wiilight_pulse(void) {}
-static inline void wiilight_pattern(int id)
-{
-    (void)id;
-}
-static inline void wiilight_breathe(bool on)
-{
-    (void)on;
-}
-static inline bool wiilight_enabled(void)
-{
-    return false;
-}
-static inline void wiilight_set_enabled(bool on)
-{
-    (void)on;
-}
+void wiilight_load_setting(void);
+void wiilight_off(void);       /* back to steady green */
+void wiilight_pattern(int id); /* WL_BLINK3 stops by itself; the others blink until wiilight_off() */
+void wiilight_breathe(bool on);
+bool wiilight_enabled(void);
+void wiilight_set_enabled(bool on);        /* saved */
+static inline void wiilight_pulse(void) {} /* a flash for every dialog is too much for a power light */
 
 #endif

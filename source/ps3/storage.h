@@ -20,6 +20,8 @@ typedef struct {
     void *lock_buf;
 } stor;
 
+/* What the system says about a drive, without opening it: 0 and its size, or the system's error. */
+int32_t stor_probe(uint64_t id, uint32_t *sector, uint64_t *count);
 bool stor_open(stor *s, uint64_t id);
 void stor_close(stor *s);
 /* Whole sectors. Large reads are split. */

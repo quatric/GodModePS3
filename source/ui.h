@@ -57,6 +57,7 @@ void ui_keys_text(char *buf, size_t n); /* "hold B" and "press A" in the control
 const char *ui_key_name(u32 btn); /* WPAD_BUTTON_A -> "Cross" */
 
 void ui_splash(const char *status);
+void ui_tip_keys(void); /* Square and Triangle page the splash's tip: call it where a long step waits or reports */
 
 /* A loading box with an old-style text progress bar, for loads that take a while. Between begin and
  * end, ticks (from file reads) draw it once the load has run for a moment and animate it; progress
@@ -100,5 +101,7 @@ void ui_saver_start(void);
 bool ui_saver_active(void);
 void ui_saver_draw(void);           /* input.c: before each flip */
 bool ui_saver_input(bool activity); /* input.c: after each poll; true swallows it */
+
+bool ui_clock_24h(void); /* the time format set in the XMB */
 
 #endif

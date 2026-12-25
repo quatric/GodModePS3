@@ -14,6 +14,7 @@
 #include "risk.h"
 #include "archive.h"
 #include "storage.h"
+#include "extdrv.h"
 
 vfs_dev g_devs[DEV_COUNT] = {
     [DEV_HDD0] = {"hdd0:", "hdd0:/", "Hard Disk", "HDD0", true},
@@ -177,6 +178,8 @@ bool vfs_is_within(const char *path, const char *dir)
 
 static bool dir_exists(const char *real)
 {
+    sysFSStat st;
+    if (sysLv2FsStat(real, &st) == 0) return true;
     DIR *d = opendir(real);
     if (!d) return false;
     closedir(d);
@@ -239,47 +242,205 @@ static bool mount_at(int dev, const char *real)
 static void detach_all(void)
 {
     arcfs_unpin_all();
+    for (int s = 0; s < USB_SLOTS; s++)
+        extdrv_unmount(s);
     raw_close_all();
     for (int i = 0; i < DEV_COUNT; i++) {
         vfs_dev *d = &g_devs[i];
-        d->mounted = d->space_known = d->fat = d->exfat = d->readonly = false;
+        d->mounted = d->space_known = d->fat = d->exfat = d->ntfs = d->readonly = false;
         d->real[0] = d->note[0] = '\0';
     }
 }
 
-/* The system mounts FAT32 drives (webMAN MOD's and the like may add exFAT and NTFS ones). A drive it left alone is
- * read raw, read-only, where the firmware allows that and one of the archive readers knows its file system. */
+/* Bit k: the system has /dev_usbNNN number k; bit 8 + k: it sees that drive, mounted or not. */
+static u32 usb_seen;
+
+static u32 usb_look(void)
+{
+    u32 m = 0, sect;
+    u64 count;
+    char real[24];
+    for (int k = 0; k < USB_SLOTS; k++) {
+        snprintf(real, sizeof(real), "/dev_usb%03d", k);
+        if (dir_exists(real)) m |= 1u << k;
+        if (stor_probe(STOR_USB(k), &sect, &count) == 0 && count) m |= 0x100u << k;
+    }
+    return m;
+}
+
+/* A slot for drive number k: the one it had, so the paths someone copied keep meaning the same drive. */
+static int usb_slot(int k, const int *before)
+{
+    for (int s = 0; s < USB_SLOTS; s++)
+        if (before[s] == k) return s;
+    for (int s = 0; s < USB_SLOTS; s++)
+        if (usb_num[s] < 0 && before[s] < 0) return s;
+    for (int s = 0; s < USB_SLOTS; s++)
+        if (usb_num[s] < 0) return s;
+    return -1;
+}
+
+/* The system mounts FAT32 drives. One it left alone is used through its raw sectors, where the firmware allows that:
+ * exFAT and FAT32 on GPT to read and write, NTFS to read (extdrv.c), and what the archive readers know (ext, HFS+, APFS,
+ * XFS, ZFS, WBFS) to read. */
 static void mount_usb(void)
 {
-    int n = 0;
+    static bool ran;
+    int before[USB_SLOTS];
     char real[24];
-    for (int s = 0; s < USB_SLOTS; s++)
+    usb_seen = usb_look();
+    for (int s = 0; s < USB_SLOTS; s++) {
+        int k = ran ? usb_num[s] : -1;
+        before[s] = k >= USB_SLOTS || (k >= 0 && (usb_seen & (0x101u << k))) ? k : -1;
         usb_num[s] = -1;
-    for (int k = 0; k < 128 && n < USB_SLOTS; k++) {
-        snprintf(real, sizeof(real), "/dev_usb%03d", k);
-        if (!mount_at(DEV_USB0 + n, real)) continue;
-        vfs_dev *d = &g_devs[DEV_USB0 + n];
-        d->fat = true;
-        snprintf(d->note, sizeof(d->note), "%s", real + 1);
-        usb_num[n++] = k;
     }
-    for (int k = 0; k < USB_SLOTS && n < USB_SLOTS; k++) {
-        bool seen = false;
-        for (int s = 0; s < n; s++)
-            seen |= usb_num[s] == k;
-        if (seen) continue;
-        vfs_dev *d = &g_devs[DEV_USB0 + n];
-        usb_num[n] = k;
-        if (raw_open(n)) {
-            d->mounted = d->readonly = arcfs_mount_raw(DEV_USB0 + n, n);
-            if (d->mounted)
-                snprintf(d->note, sizeof(d->note), "%s  read-only", arcfs_pin_kind(DEV_USB0 + n));
-            else
-                snprintf(d->note, sizeof(d->note), "not FAT32: the PS3 can't read it");
-            n++;
-        } else {
-            usb_num[n] = -1;
+    ran = true;
+    /* A drive that has just been plugged in is there for a moment before the system mounts it. Going to its sectors then
+     * would leave two of us writing to it, so a new one gets some seconds to be mounted. */
+    for (int wait = 0; wait < 50; wait++) {
+        u32 fresh = usb_seen >> 8 & ~usb_seen & 0xFF;
+        for (int s = 0; s < USB_SLOTS; s++)
+            if (before[s] >= 0 && before[s] < USB_SLOTS) fresh &= ~(1u << before[s]);
+        if (!fresh) break;
+        usleep(100000);
+        usb_seen = usb_look();
+    }
+    for (int k = 0; k < 128; k++) {
+        if (k < USB_SLOTS && !(usb_seen & (1u << k))) continue;
+        snprintf(real, sizeof(real), "/dev_usb%03d", k);
+        if (k >= USB_SLOTS && !dir_exists(real)) continue;
+        int s = usb_slot(k, before);
+        if (s < 0) break;
+        usb_num[s] = k;
+        vfs_dev *d = &g_devs[DEV_USB0 + s];
+        d->mounted = d->fat = true;
+        snprintf(d->real, sizeof(d->real), "%s", real);
+        snprintf(d->note, sizeof(d->note), "%s", real + 1);
+    }
+    for (int k = 0; k < USB_SLOTS; k++) {
+        if ((usb_seen & (0x101u << k)) != (0x100u << k)) continue;
+        int s = usb_slot(k, before);
+        if (s < 0) break;
+        vfs_dev *d = &g_devs[DEV_USB0 + s];
+        usb_num[s] = k;
+        if (!raw_open(s)) {
+            snprintf(d->note, sizeof(d->note), "plugged in, but not FAT32 (needs CFW)");
+            continue;
         }
+        bool rw = false;
+        const char *kind = extdrv_mount(s, &raw[s], &rw);
+        if (kind) {
+            d->mounted = true;
+            d->readonly = !rw;
+            d->fat = !strcmp(kind, "FAT32");
+            d->exfat = !strcmp(kind, "exFAT");
+            d->ntfs = !strcmp(kind, "NTFS");
+            snprintf(d->real, sizeof(d->real), EXTDRV_REAL, s);
+            snprintf(d->note, sizeof(d->note), "%s%s", kind, rw ? "" : "  read-only");
+            continue;
+        }
+        d->mounted = d->readonly = arcfs_mount_raw(DEV_USB0 + s, s);
+        if (d->mounted)
+            snprintf(d->note, sizeof(d->note), "%s  read-only", arcfs_pin_kind(DEV_USB0 + s));
+        else
+            snprintf(d->note, sizeof(d->note), "not FAT32: the PS3 can't read it");
+    }
+}
+
+bool vfs_system_sees(const char *path)
+{
+    char real[VFS_PATH_MAX];
+    return vfs_os_path(path, real, sizeof(real)) && !extdrv_is_path(real);
+}
+
+u64 vfs_usb_format_size(int dev)
+{
+    int s = dev - DEV_USB0;
+    if (s < 0 || s >= USB_SLOTS || usb_num[s] < 0) return 0;
+    /* a drive the system has mounted would go on being written with what it remembers of the old contents */
+    if (g_devs[dev].real[0] && !extdrv_is_path(g_devs[dev].real)) return 0;
+    return vfs_usb_raw_size(s);
+}
+
+bool vfs_usb_format(int dev, const char *label, void (*progress)(u64 written, void *), void *ctx)
+{
+    int s = dev - DEV_USB0;
+    if (!vfs_usb_format_size(dev)) return false;
+    arcfs_flush();
+    arcfs_unpin_all();
+    extdrv_unmount(s);
+    bool ok = extdrv_format(&raw[s], label, progress, ctx);
+    vfs_remount();
+    return ok;
+}
+
+bool vfs_usb_changed(void)
+{
+    return usb_look() != usb_seen;
+}
+
+bool vfs_usb_any(void)
+{
+    for (int s = 0; s < USB_SLOTS; s++)
+        if (usb_num[s] >= 0) return true;
+    return false;
+}
+
+/* The start of a drive, in words. */
+static const char *boot_kind(const u8 *b)
+{
+    if (!memcmp(b + 3, "EXFAT   ", 8)) return "exFAT";
+    if (!memcmp(b + 3, "NTFS    ", 8)) return "NTFS";
+    if (!memcmp(b + 0x52, "FAT32", 5)) return "FAT32";
+    if (!memcmp(b + 0x36, "FAT1", 4)) return "FAT16";
+    return NULL;
+}
+
+void vfs_usb_report(char *out, size_t n)
+{
+    size_t l = 0;
+    int absent = 0;
+    out[0] = '\0';
+    for (int k = 0; k < USB_SLOTS && l + 200 < n; k++) {
+        char real[24], what[80] = "";
+        u32 sect;
+        u64 count;
+        sysFSStat st;
+        snprintf(real, sizeof(real), "/dev_usb%03d", k);
+        s32 fs = sysLv2FsStat(real, &st), dev = stor_probe(STOR_USB(k), &sect, &count);
+        if (fs != 0 && dev != 0) {
+            if (!absent++) snprintf(out + l, n - l, "Ports without a drive answer %08x / %08x.\n", (unsigned)fs, (unsigned)dev);
+            l = strlen(out);
+            continue;
+        }
+        int s = 0;
+        while (s < USB_SLOTS && usb_num[s] != k)
+            s++;
+        u8 *b = memalign(128, 4096);
+        if (b && s < USB_SLOTS && raw_open(s) && vfs_usb_raw_read(s, 0, b, 4096)) {
+            const char *kind = boot_kind(b);
+            if (!kind && b[510] == 0x55 && b[511] == 0xAA) {
+                u8 type = b[446 + 4];
+                u32 lba = b[454] | b[455] << 8 | b[456] << 16 | (u32)b[457] << 24;
+                const char *part = NULL;
+                if (type != 0xEE && lba && vfs_usb_raw_read(s, (u64)lba * raw[s].sector, b, 4096)) part = boot_kind(b);
+                snprintf(what, sizeof(what), type == 0xEE ? ", GPT" : ", MBR type %02x %s", type, part ? part : "");
+            } else {
+                snprintf(what, sizeof(what), ", %s", kind ? kind : "no partition table");
+            }
+        } else if (dev == 0) {
+            snprintf(what, sizeof(what), ", sectors can't be read here");
+        }
+        free(b);
+        snprintf(out + l, n - l, "%s: %s", real, fs == 0 ? "mounted by the system" : "not mounted by the system");
+        l = strlen(out);
+        if (fs != 0) snprintf(out + l, n - l, " (%08x)", (unsigned)fs), l = strlen(out);
+        if (dev == 0)
+            snprintf(out + l, n - l, ", %llu MB, %u-byte sectors%s\n",
+                     (unsigned long long)(count * sect / 1000000), (unsigned)sect, what);
+        else
+            snprintf(out + l, n - l, ", raw access refused (%08x)\n", (unsigned)dev);
+        l = strlen(out);
     }
 }
 
@@ -335,7 +496,10 @@ void vfs_update_space(int dev)
     vfs_dev *d = &g_devs[dev];
     if (d->mounted && d->space_known && !space_stale[dev]) return;
     space_stale[dev] = false;
-    d->space_known = d->mounted && d->real[0] && dev != DEV_DISC && stor_space(d->real, &d->total, &d->free);
+    if (extdrv_is_path(d->real))
+        d->space_known = d->mounted && extdrv_space(dev - DEV_USB0, &d->total, &d->free);
+    else
+        d->space_known = d->mounted && d->real[0] && dev != DEV_DISC && stor_space(d->real, &d->total, &d->free);
 }
 
 static void mount_all(void)
@@ -506,7 +670,7 @@ bool vfs_mkdir(const char *path)
     arcfs_flush();
     vfs_space_changed(dev);
     if (mkdir(real, 0777) != 0) return false;
-    sysLv2FsChmod(real, S_IFDIR | 0777);
+    if (!extdrv_is_path(real)) sysLv2FsChmod(real, S_IFDIR | 0777);
     return true;
 }
 
@@ -519,7 +683,7 @@ bool vfs_remove(const char *path, bool is_dir)
     vfs_space_changed(vfs_dev_of(path));
     if (is_dir ? rmdir(real) == 0 : unlink(real) == 0) return true;
     /* a file another program made may not be ours to delete until its mode says so */
-    if (sysLv2FsChmod(real, S_IFMT | 0777) != 0) return false;
+    if (extdrv_is_path(real) || sysLv2FsChmod(real, S_IFMT | 0777) != 0) return false;
     return is_dir ? rmdir(real) == 0 : unlink(real) == 0;
 }
 
@@ -576,7 +740,7 @@ bool vfs_open_write(vfs_file *f, const char *path)
     vfs_space_changed(f->dev);
     f->fp = fopen(real, "wb");
     /* the XMB and games run as other users: let them read (and replace) what is made here */
-    if (f->fp) sysLv2FsChmod(real, S_IFREG | 0666);
+    if (f->fp && !extdrv_is_path(real)) sysLv2FsChmod(real, S_IFREG | 0666);
     return f->fp != NULL;
 }
 

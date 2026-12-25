@@ -9,6 +9,7 @@
 #include <jpeglib.h>
 #include <wiiuse/wpad.h>
 #include <input_wii.h>
+#include <input_tablet.h>
 
 #include "pda.h"
 #include "input.h"
@@ -440,6 +441,19 @@ static bool command(int cmd)
     return false;
 }
 
+/* How hard Cross is held on a DualShock 3 sets the pen's width, like a tablet's pressure. A pad without pressure, or a
+ * pen drawn with the mouse, gives the plain width. */
+static int pen_width(void)
+{
+    input_device d;
+    for (int i = 0; i < INPUT_DeviceCount(); i++) {
+        if (!INPUT_DeviceGet(i, &d) || d.kind != INPUT_DEV_PAD || !d.has_pressure || !d.pressure[6]) continue;
+        int w = (int)(SIZES[size] * (0.4f + 1.2f * d.pressure[6] / 255.0f));
+        return w < 2 ? 2 : w;
+    }
+    return SIZES[size];
+}
+
 void draw_run(void)
 {
     int fw, fh;
@@ -461,10 +475,11 @@ void draw_run(void)
     blank();
 
     INPUT_SetCursorMode(INPUT_CURSOR_IR | INPUT_CURSOR_MOUSE | INPUT_CURSOR_STICK);
+    TB_Init();
     chrome();
 
-    int lx = 0, ly = 0, hover = -1;
-    bool was_a = false, stroke = false;
+    int lx = 0, ly = 0, hover = -1, tlx = 0, tly = 0;
+    bool was_a = false, stroke = false, tb_down = false;
 
     for (;;) {
         u32 p = DetectInput(IN_DOWN);
@@ -514,7 +529,7 @@ void draw_run(void)
                     stroke = true;
                     lx = px;
                     ly = py;
-                    disc(px, py, SIZES[size], ink());
+                    disc(px, py, pen_width(), ink());
                     sfx_play(SFX_PENDOWN);
                 }
             } else if (pi >= 0) {
@@ -527,15 +542,40 @@ void draw_run(void)
         } else if (a && stroke && on) {
             int nx = px < 0 ? 0 : px >= CW ? CW - 1 : px;
             int ny = py < 0 ? 0 : py >= CH ? CH - 1 : py;
-            line(lx, ly, nx, ny, SIZES[size], ink());
+            line(lx, ly, nx, ny, pen_width(), ink());
             lx = nx;
             ly = ny;
         }
         if (!a) stroke = false;
 
+        /* a pen tablet or uDraw: every report since the last frame, pressure sets the width */
+        tb_sample s;
+        while (TB_Pop(&s)) {
+            if (!s.in_range || !(s.buttons & TB_BUTTON_TIP)) {
+                tb_down = false;
+                continue;
+            }
+            int tx, ty;
+            TB_ToScreen(&s, CW, CH, &tx, &ty);
+            int d = (int)(SIZES[size] * (0.4f + 1.2f * s.pressure));
+            if (d < 2) d = 2;
+            u32 c = s.eraser ? 0xFFFFFF : ink();
+            if (!tb_down) {
+                push_undo();
+                dirty = true;
+                tb_down = true;
+                disc(tx, ty, d, c);
+            } else {
+                line(tlx, tly, tx, ty, d, c);
+            }
+            tlx = tx;
+            tly = ty;
+        }
+
         flush();
     }
 
+    TB_Shutdown();
     ptr_begin(); /* the cursor modes of the other screens */
     for (int i = 0; i < undo_n; i++)
         free(undo_buf[i]);

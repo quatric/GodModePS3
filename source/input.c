@@ -187,6 +187,17 @@ bool input_cancel_held(void)
     return (INPUT_ButtonsHeld() & WPAD_BUTTON_B) != 0;
 }
 
+/* For a loading screen that pages through tips. Both at once give nothing (that's the screenshot shortcut). */
+u32 input_loading_keys(void)
+{
+    static u32 was;
+    const u32 both = WPAD_BUTTON_1 | WPAD_BUTTON_2;
+    INPUT_Update();
+    u32 held = INPUT_ButtonsHeld() & both, fresh = held & ~was;
+    was = held;
+    return held == both ? 0 : fresh;
+}
+
 void input_flush(void)
 {
     for (int i = 0; i < 3; i++)

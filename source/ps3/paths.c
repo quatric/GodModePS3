@@ -6,6 +6,7 @@
 #include <sys/reent.h>
 #include <sys/syscalls.h>
 
+#include "extdrv.h"
 #include "system.h"
 #include "vfs.h"
 
@@ -60,6 +61,7 @@ static DIR *p_opendir(struct _reent *r, const char *f)
 void sys_paths_init(void)
 {
     if (sys.open_r) return;
+    extdrv_hook(); /* gets the paths these make */
     sys = __syscalls;
 #define HOOK(name)                                                                                                     \
     if (sys.name##_r) __syscalls.name##_r = p_##name
