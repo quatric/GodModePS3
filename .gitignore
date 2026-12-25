@@ -1,0 +1,10 @@
+build/
+build-selftest/
+*.elf
+*.self
+*.pkg
+*.map
+dist/
+.DS_Store
+__pycache__/
+irdb.dat

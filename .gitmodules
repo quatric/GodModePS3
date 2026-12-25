@@ -1,0 +1,9 @@
+[submodule "libps3input"]
+	path = libps3input
+	url = https://github.com/quatric/libps3input.git
+[submodule "libps3update"]
+	path = libps3update
+	url = https://github.com/quatric/libps3update.git
+[submodule "libps3ir"]
+	path = libps3ir
+	url = https://github.com/quatric/libps3ir.git
