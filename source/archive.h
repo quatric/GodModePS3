@@ -149,6 +149,8 @@ bool arc_ash0_probe(const src_t *file, const char *name);
 archive_t *arc_ash0_open(const src_t *file, const char *name);
 bool arc_brsar_probe(const src_t *file, const char *name);
 archive_t *arc_brsar_open(const src_t *file, const char *name);
+bool arc_sacd_probe(const src_t *f, const char *name); /* Super Audio CD images: arc_sacd.c */
+archive_t *arc_sacd_open(const src_t *f, const char *name);
 bool arc_disc_probe(const src_t *file, const char *name); /* ISO / GCM / WBFS / CISO */
 archive_t *arc_disc_open(const src_t *file, const char *name);
 /* arc_iso9660.c: a CD / DVD image's data as 2048 byte sectors (raw 2352 / 2336 byte sector dumps unwrapped) */

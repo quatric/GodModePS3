@@ -1370,7 +1370,8 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer");
+    ui_field(rows - 3, 1, cols - 2, "%s Pause  %s Stop  Left/Right Rewind/Forward  Up/Down Visualizer",
+             ui_key_name(WPAD_BUTTON_A), ui_key_name(WPAD_BUTTON_B));
     if (cd)
         ui_field(rows - 2, 1, cols - 2, "-/+ Track  1 Repeat  2 Shuffle");
     else

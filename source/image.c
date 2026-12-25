@@ -7,8 +7,8 @@
  *   BRFNT font sheets, BREFT effect textures, J3D BMD / BDL (TEX1), a PLT0 on its own (as swatches),
  *   Camelot texture banks (as the TPL archive.c turns them into), Monster Games .tex / .art / .img /
  *   .tm0 (excite.c), and ActImagine AJPG (the Wii Message Board's photos; ajpg/odh_core.c)
- * Paon .d4, TGA (tga.c), BMP (bmp.c), GIF (first frame; gif.c), plus PNG, JPEG and WebP through devkitPro's portlibs
- * (libpng, libjpeg, libwebp). View only: nothing is converted or written.
+ * Paon .d4, TGA (tga.c), BMP (bmp.c), GIF (first frame; gif.c), plus PNG, JPEG and WebP (first frame)
+ * through libpng, libjpeg and libwebp. View only: nothing is converted or written.
  *
  * Everything is read with explicit big-endian accessors and pixels stay byte
  * arrays (R, G, B, A), so nothing depends on the host's byte order.
@@ -22,9 +22,8 @@
 #include <gccore.h>
 #include <png.h>
 #include <jpeglib.h>
-#ifdef HAVE_WEBP
 #include <webp/decode.h>
-#endif
+#include <webp/demux.h>
 
 #include "media.h"
 #include "vfs.h"
@@ -796,18 +795,29 @@ static void load_jpeg(set_t *s)
 
 static void load_webp(set_t *s)
 {
-#ifdef HAVE_WEBP
-    int w, h;
-    if (!WebPGetInfo(s->buf, s->len, &w, &h) || w > 4096 || h > 4096) return;
-    u8 *px = WebPDecodeRGBA(s->buf, s->len, &w, &h);
-    if (!px) return;
-    u8 *copy = malloc(w * h * 4);
-    if (copy) memcpy(copy, px, w * h * 4);
-    WebPFree(px);
-    add_rgba(s, w, h, copy, "WebP");
-#else
-    (void)s; /* ps3dev has no libwebp */
-#endif
+    WebPBitstreamFeatures f;
+    if (WebPGetFeatures(s->buf, s->len, &f) != VP8_STATUS_OK || f.width < 1 || f.height < 1 || f.width > 4096 ||
+        f.height > 4096)
+        return;
+    size_t n = (size_t)f.width * (size_t)f.height * 4;
+    u8 *px = malloc(n);
+    bool ok = false;
+    if (px && f.has_animation) { /* the first frame, as with a GIF */
+        WebPAnimDecoderOptions o;
+        WebPData d = {s->buf, s->len};
+        u8 *frame;
+        int ms;
+        WebPAnimDecoder *a = WebPAnimDecoderOptionsInit(&o) ? WebPAnimDecoderNew(&d, &o) : NULL;
+        ok = a && WebPAnimDecoderGetNext(a, &frame, &ms);
+        if (ok) memcpy(px, frame, n);
+        WebPAnimDecoderDelete(a);
+    } else if (px) {
+        ok = WebPDecodeRGBAInto(s->buf, s->len, px, n, f.width * 4) != NULL;
+    }
+    if (ok)
+        add_rgba(s, f.width, f.height, px, "WebP");
+    else
+        free(px);
 }
 
 static void load_tga(set_t *s)

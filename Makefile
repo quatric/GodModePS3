@@ -21,6 +21,7 @@ LIBUPDATE := $(call lib,libps3update)
 LIBIR     := $(call lib,libps3ir)
 PMSOFT    := $(CURDIR)/libpmsoft
 EXTFS     := $(CURDIR)/libextfs
+WEBP      := $(CURDIR)/libwebp
 
 PREFIX := $(PS3DEV)/ppu/bin/powerpc64-ps3-elf-
 CC     := $(PREFIX)gcc
@@ -38,11 +39,11 @@ OBJS  := $(SRCS:%.c=$(B)/%.o)
 BINS  := gmsf2 sfx tivo
 OBJS  += $(BINS:%=$(B)/%_bin.o)
 INC   := $(foreach d,$(DIRS),-iquote $(d)) -iquote $(B) -Isource/compat -Isource/pfd -I$(LIBINPUT)/include -I$(LIBUPDATE)/include \
-         -I$(LIBUPDATE)/source -I$(LIBIR)/include -I$(PMSOFT)/include -I$(EXTFS)/include -I$(PSL1GHT)/ppu/include -I$(PORT)/include
+         -I$(LIBUPDATE)/source -I$(LIBIR)/include -I$(PMSOFT)/include -I$(EXTFS)/include -I$(WEBP)/src -I$(PSL1GHT)/ppu/include -I$(PORT)/include
 DEFS  := -D__PS3__ -DGMU -DGMP -DMII_NO_OGC -DHAVE_7Z $(if $(SELFTEST),-DSELFTEST) $(EXTRA_DEFS)
 # -mminimal-toc: the whole program has to share one 64 KB table of addresses
 CFLAGS := -O2 -g -mcpu=cell -mminimal-toc -Wall -Wno-unused-function -Werror=implicit-function-declaration -ffunction-sections -fdata-sections $(DEFS) $(INC)
-LIBS  := -L$(PMSOFT)/lib -lpmsoft -L$(EXTFS)/lib -lextfs -L$(LIBINPUT)/lib -linput-ps3 -L$(LIBUPDATE)/lib -lps3update -L$(LIBIR)/lib -lps3ir \
+LIBS  := -L$(PMSOFT)/lib -lpmsoft -L$(EXTFS)/lib -lextfs -L$(WEBP)/lib -lwebp -L$(LIBINPUT)/lib -linput-ps3 -L$(LIBUPDATE)/lib -lps3update -L$(LIBIR)/lib -lps3ir \
          -L$(PORT)/lib -lfaad -lmbedcrypto -lpng -ljpeg -lvorbisfile -lvorbis -logg -lz \
          -L$(PSL1GHT)/ppu/lib -lusb -lrsx -lgcm_sys -laudio -lio -lnet -lnetctl -lsysmodule -lsysutil -lsysfs -lrt -llv2 -lm
 
@@ -54,6 +55,7 @@ libs:
 	+@$(MAKE) --no-print-directory -C $(LIBIR)
 	+@$(MAKE) --no-print-directory -C $(PMSOFT)
 	+@$(MAKE) --no-print-directory -C $(EXTFS)
+	+@$(MAKE) --no-print-directory -C $(WEBP)
 
 $(OBJS): | libs $(BINS:%=$(B)/%_bin.h)
 
@@ -105,7 +107,7 @@ test:
 
 clean:
 	rm -rf build build-selftest *.self *.pkg
-	rm -rf libextfs/build libextfs/lib
+	rm -rf libextfs/build libextfs/lib libwebp/build libwebp/lib
 
 .PHONY: all libs self test clean
 .SECONDARY:

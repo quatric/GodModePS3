@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "ftype.h"
+#include "dsd.h"
 #include "vfs.h"
 #include "archive.h"
 #include "excite.h"
@@ -132,7 +133,7 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         if (n >= 12 && M("RIFF") && !memcmp(h + 8, "RMID", 4)) return FT_MIDI;
         if (n >= 12 && (M("RIFF") || M("RF64") || M("riff")) && !memcmp(h + 8, "WAVE", 4)) return FT_AUDIO;
         if (n >= 12 && M("FORM") && (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4))) return FT_AUDIO;
-        if (M("fLaC") || M("OggS") || M("ID3")) return FT_AUDIO;
+        if (M("fLaC") || M("OggS") || M("ID3") || dsd_is_file(h, n)) return FT_AUDIO;
         if (n >= 12 && !memcmp(h + 4, "ftyp", 4) && (!memcmp(h + 8, "M4A ", 4) || !memcmp(h + 8, "M4B ", 4)))
             return FT_AUDIO; /* M4A (AAC) */
         /* tracker modules: XM, IT and S3M carry a magic (S3M's sits at 0x2C); a MOD's is at 0x438 and is

@@ -75,7 +75,11 @@ see [libps3input](https://github.com/quatric/libps3input).
 * Copy, cut, paste, delete, rename, find, zip, compare, and text and hex editors, with multi-select and free space bars
 * Archives (zip, 7z, RAR and many game formats) and ISO 9660 / UDF images open like folders
 * Viewers for images, audio, MIDI, video, text, PDF, EPUB, Miis and the Wii and Wii U formats GodModeU reads
-  ([docs/FORMATS.md](docs/FORMATS.md)), chosen from what is inside the file. WebP is left out: ps3libraries has no libwebp
+  ([docs/FORMATS.md](docs/FORMATS.md)), chosen from what is inside the file
+* **Super Audio CD images** (`.iso`) open like folders: the stereo and multichannel tracks as `.dff` files with their
+  titles, and the album's texts. DSD music (`.dsf`, `.dff`, plain or DST-packed) plays, turned into PCM, two channels at a
+  time. Unpacking DST is a lot of work for the PS3: if a multichannel track stutters, copy it out of the image first, which
+  unpacks it. SACD discs themselves can't be read: that takes an early PS3 with an SACD drive and keys that can't be included
 * Audio visualizers, with MilkDrop through [projectM](https://github.com/projectM-visualizer/projectm)
 * **FTP server**, read / write or read-only, and one that unpacks the archives sent to it
 * **Wiiload / ps3load** receiver: archives with `USRDIR/EBOOT.BIN` in them go into `game/`, packages into `packages/`, and
@@ -111,8 +115,8 @@ Reports from real hardware are very welcome.
 ## What GodModeWii and GodModeU have that this doesn't
 
 NAND, MLC and SLC access, installing WADs, WUPs, IOSes and Wii Menu themes, memory cards, BootMii and burning DVDs need a
-Nintendo console. Audio CDs, voice memos, WebP pictures, writing to NTFS, the 3D model viewer and animated Wii banners
-(both drawn with the Wii's GX) haven't been ported.
+Nintendo console. Audio CDs, voice memos and writing to NTFS haven't been ported. The 3D model viewer and animated Wii
+banners (both drawn with the Wii's GX) are left out.
 
 ## Building
 
@@ -131,7 +135,8 @@ make test     # the parts that don't need a console, on the computer
 GodModePS3 is released under the **GNU General Public License v3.0 or later** (see `LICENSE`). libps3input and libps3update
 are AGPL-3.0, libps3ir is Apache-2.0, unarr is LGPL-3.0 and projectM (`libpmsoft/projectm`, changes listed in
 `libpmsoft/CHANGES.md`) is LGPL-2.1-or-later. NTFS-3G (`libextfs/ntfs`) is
-GPL-2.0-or-later and FatFs (`libextfs/fatfs`) has its own BSD-style licence. The MilkDrop presets keep their authors' names;
+GPL-2.0-or-later and FatFs (`libextfs/fatfs`) has its own BSD-style licence. libwebp (`libwebp`) is
+BSD-3-Clause, with a patent grant (`libwebp/PATENTS`). The MilkDrop presets keep their authors' names;
 `libpmsoft/presets/README.md` says where they come from.
 
 GodModePS3 has nothing to do with Sony Interactive Entertainment.
@@ -157,6 +162,7 @@ It stands on a lot of other people's work. Thank you!
 
 **Code included**
 
+* [libwebp](https://chromium.googlesource.com/webm/libwebp) (Google): WebP pictures
 * [dr_libs](https://github.com/mackron/dr_libs) (David Reid): WAV, MP3 and FLAC decoding
   * [minimp3](https://github.com/lieff/minimp3) (lieff)
 * [FatFs](http://elm-chan.org/fsw/ff/) (ChaN): exFAT and FAT32 drives, and formatting
@@ -193,6 +199,8 @@ It stands on a lot of other people's work. Thank you!
   is encrypted; [3dbrew](https://www.3dbrew.org/wiki/Mii): their Mii format;
   [MiiJS](https://www.npmjs.com/package/miijs) (Stewared, ISC): the Wii to 3DS face features
 * [libwbfs](https://github.com/kwiirk/wbfs) (Kwiirk, Waninkoko and others): the WBFS layout, read by GodModeU's own code
+* [sacd-ripper](https://github.com/sacd-ripper/sacd-ripper) and FFmpeg's `dstdec.c`: how Super Audio CDs and DST are laid
+  out, read by GodModePS3's own code
 * [lzo](https://www.oberhumer.com/opensource/lzo/) / lzop (Markus Oberhumer): LZO1X
 * [MII-FLOOD-2](https://github.com/fartbumpoopturd-bit/MII-FLOOD-2): the Mii Parade's layout in `RFL_DB.dat`; mii-qr:
   the idea of carrying a Mii as a QR code

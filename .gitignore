@@ -9,3 +9,4 @@ dist/
 __pycache__/
 irdb.dat
 libextfs/lib/
+libwebp/lib/

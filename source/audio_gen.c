@@ -38,6 +38,7 @@
 #include "ui.h"
 #include "tracker.h"
 #include "vfs.h"
+#include "dsd.h"
 #include "archive.h"
 
 #define BUF 0x8000
@@ -109,7 +110,7 @@ static bool bio_seek(bio_t *b, s64 off, int whence)
 
 /* ---------------------------------------------------------------- decoders */
 
-enum { K_WAV, K_MP3, K_FLAC, K_OGG, K_TRK, K_M4A };
+enum { K_WAV, K_MP3, K_FLAC, K_OGG, K_TRK, K_M4A, K_DSD };
 
 #define TRK_RATE     32000
 #define TRK_MAX_FILE (32u << 20)
@@ -138,6 +139,7 @@ struct gen {
         drflac *flac;
         OggVorbis_File ogg;
         trk_t *trk;
+        dsd_t *dsd;
 #ifdef HAVE_AAC
         aac_t *aac;
 #endif
@@ -374,6 +376,7 @@ static int kind_of(const u8 *h, u32 n, const char *name)
     if (n >= 12 && (!memcmp(h, "RF64", 4) || !memcmp(h, "riff", 4))) return K_WAV;
     if (n >= 12 && !memcmp(h, "FORM", 4) && (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4))) return K_WAV;
     if (n >= 4 && !memcmp(h, "fLaC", 4)) return K_FLAC;
+    if (dsd_is_file(h, n)) return K_DSD;
     if (n >= 4 && !memcmp(h, "OggS", 4)) {
         /* Ogg holds Vorbis, FLAC or Opus: the first packet says which */
         if (n >= 0x23 && !memcmp(h + 0x1D, "FLAC", 4)) return K_FLAC;
@@ -387,6 +390,12 @@ static int kind_of(const u8 *h, u32 n, const char *name)
     if (n >= 2 && h[0] == 0xFF && (h[1] & 0xE0) == 0xE0) return K_MP3;
     if (arc_name_has_ext(name, ".mp3") || arc_name_has_ext(name, ".mp2")) return K_MP3;
     return -1;
+}
+
+static long dsd_bio(void *ctx, uint64_t off, void *buf, uint32_t len)
+{
+    bio_seek(ctx, (int64_t)off, SEEK_SET);
+    return (long)bio_read(ctx, buf, len);
 }
 
 gen_t *gen_open(const char *path)
@@ -492,6 +501,19 @@ gen_t *gen_open(const char *path)
         i->codec = "AAC";
         break;
 #endif
+    case K_DSD: {
+        g->d.dsd = dsd_open(dsd_bio, &g->io, g->io.f.size);
+        ok = g->d.dsd != NULL;
+        if (!ok) break;
+        const dsd_info *di = dsd_get_info(g->d.dsd);
+        i->channels = di->channels;
+        i->rate = di->rate;
+        i->total = di->frames;
+        i->format = di->format;
+        i->codec = di->dst ? "DST" : "DSD";
+        snprintf(i->detail, sizeof(i->detail), "1-bit, DSD%u", (unsigned)(di->dsd_rate / 44100));
+        break;
+    }
     case K_TRK: {
         /* modules are small and parsed whole: read the file, let the player copy what it keeps */
         u64 size = g->io.f.size;
@@ -542,6 +564,8 @@ u32 gen_read(gen_t *g, s16 *out, u32 frames)
         return (u32)drmp3_read_pcm_frames_s16(&g->d.mp3, frames, out);
     case K_FLAC:
         return (u32)drflac_read_pcm_frames_s16(g->d.flac, frames, out);
+    case K_DSD:
+        return dsd_read(g->d.dsd, out, frames);
     case K_TRK:
         return trk_read(g->d.trk, out, frames);
 #ifdef HAVE_AAC
@@ -587,6 +611,8 @@ bool gen_rewind(gen_t *g)
         return drflac_seek_to_pcm_frame(g->d.flac, 0);
     case K_OGG:
         return ov_pcm_seek(&g->d.ogg, 0) == 0;
+    case K_DSD:
+        return dsd_seek(g->d.dsd, 0);
     case K_TRK:
         trk_rewind(g->d.trk);
         return true;
@@ -618,6 +644,8 @@ bool gen_seek(gen_t *g, u64 frame)
         return drflac_seek_to_pcm_frame(g->d.flac, frame);
     case K_OGG:
         return ov_pcm_seek(&g->d.ogg, (ogg_int64_t)frame) == 0;
+    case K_DSD:
+        return dsd_seek(g->d.dsd, frame);
     case K_TRK:
         return false; /* modules are generated: no seeking */
 #ifdef HAVE_AAC
@@ -653,6 +681,9 @@ void gen_close(gen_t *g)
         break;
     case K_OGG:
         ov_clear(&g->d.ogg);
+        break;
+    case K_DSD:
+        dsd_close(g->d.dsd);
         break;
     case K_TRK:
         trk_close(g->d.trk);
