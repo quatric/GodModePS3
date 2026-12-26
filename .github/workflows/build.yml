@@ -1,0 +1,93 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # a fixed nightly of github.com/ps3dev/ps3dev: change both lines together
+  PS3DEV_TAG: nightly-2026-12-18
+  PS3DEV_SHA256: 3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Test
+        run: make test
+
+  # exFAT, FAT32 and NTFS images made and checked by macOS's own tools
+  drives:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the drive library
+        run: libextfs/tests/run.sh
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install the PS3 toolchain
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/ps3dev.tar.gz" \
+            "https://github.com/ps3dev/ps3dev/releases/download/$PS3DEV_TAG/ps3dev-linux-X64.tar.gz"
+          echo "$PS3DEV_SHA256  $RUNNER_TEMP/ps3dev.tar.gz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/ps3dev.tar.gz"
+          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: make -j"$(nproc)" all self
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: GodModePS3
+          path: |
+            GodModePS3.pkg
+            GodModePS3.gnpdrm.pkg
+            GodModePS3.self
+            README.md
+            LICENSE
+          if-no-files-found: error
+
+  # Tags like v1.2.0 get their own release.
+  release:
+    needs: [test, drives, build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: GodModePS3
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" GodModePS3.pkg \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "GodModePS3 $GITHUB_REF_NAME" \
+            --notes "Copy GodModePS3.pkg to a USB drive and install it from the XMB's Package Manager (custom firmware or PS3HEN). **Changing system files can brick your console** - read the README first."

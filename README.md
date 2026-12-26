@@ -126,7 +126,7 @@ Install [ps3toolchain](https://github.com/ps3dev/ps3toolchain) with PSL1GHT and 
 git clone --recursive https://github.com/quatric/GodModePS3
 cd GodModePS3
 make          # GodModePS3.pkg
-make self     # build/GodModePS3.self, for ps3load or RPCS3
+make self     # GodModePS3.self, for ps3load or RPCS3
 make test     # the parts that don't need a console, on the computer
 ```
 
