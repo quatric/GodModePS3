@@ -54,7 +54,7 @@ bool ui_text_input(const char *title, char *buf, int maxlen);
 bool ui_text_edit(const char *title, char *buf, int maxlen);
 
 void ui_keys_text(char *buf, size_t n); /* "hold B" and "press A" in the controller's names, in place */
-const char *ui_key_name(u32 btn); /* WPAD_BUTTON_A -> "Cross" */
+const char *ui_key_name(u32 btn);       /* WPAD_BUTTON_A -> "Cross" */
 
 void ui_splash(const char *status);
 void ui_tip_keys(void); /* Square and Triangle page the splash's tip: call it where a long step waits or reports */

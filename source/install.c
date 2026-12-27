@@ -22,8 +22,8 @@
 /* ---------------------------------------------------------------- layout */
 
 /* folders that belong at the top of a drive: installed programs, backup managers' disc folders, the XMB's own */
-static const char *const ROOTS[] = {"game",   "GAMES", "GAMEZ",    "PS3ISO", "PSXISO", "PS2ISO", "DVDISO",
-                                    "BDISO",  "PKG",   "packages", "PS3",    "home",   "theme",  NULL};
+static const char *const ROOTS[] = {"game",  "GAMES", "GAMEZ",    "PS3ISO", "PSXISO", "PS2ISO", "DVDISO",
+                                    "BDISO", "PKG",   "packages", "PS3",    "home",   "theme",  NULL};
 #define APPS_BASE "game/"
 
 static bool is_root_name(const char *c, size_t n)

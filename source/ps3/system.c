@@ -48,7 +48,8 @@ void sys_start(int argc, char **argv)
     sysUtilGetSystemParamInt(SYSUTIL_SYSTEMPARAM_ID_SUMMERTIME, &summer);
     int off = zone + summer;
     char tz[32];
-    snprintf(tz, sizeof(tz), "LOC%c%02d:%02d" /* a digit in the name would be read as the offset */, off > 0 ? '-' : '+', abs(off) / 60 % 24, abs(off) % 60);
+    snprintf(tz, sizeof(tz), "LOC%c%02d:%02d" /* a digit in the name would be read as the offset */,
+             off > 0 ? '-' : '+', abs(off) / 60 % 24, abs(off) % 60);
     setenv("TZ", tz, 1);
     tzset();
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, on_event, NULL);

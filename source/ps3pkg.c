@@ -98,24 +98,27 @@ void ps3pkg_install(char **paths, int n)
     if (k == 1) {
         read_info(good[0], &pi);
         ui_fmt_size(sz, sizeof(sz), pi.size);
-        snprintf(msg, sizeof(msg), "%.120s\n\nContent ID: %s\nTitle ID: %s\nFor: %s   %s\nSize: %s, %u items", vfs_basename(good[0]),
-                 pi.content_id, pi.title_id, pi.type == 2 ? "PSP / Vita" : "PS3",
+        snprintf(msg, sizeof(msg), "%.120s\n\nContent ID: %s\nTitle ID: %s\nFor: %s   %s\nSize: %s, %u items",
+                 vfs_basename(good[0]), pi.content_id, pi.title_id, pi.type == 2 ? "PSP / Vita" : "PS3",
                  pi.retail ? "Retail signed" : "Debug (needs custom firmware or HEN)", sz, (unsigned)pi.items);
         ui_message("PACKAGE", C_CYAN, msg);
     }
-    const char *how[] = {"Copy to the XMB's Package Manager (/dev_hdd0/packages)", "Queue as an install icon on the XMB"};
+    const char *how[] = {"Copy to the XMB's Package Manager (/dev_hdd0/packages)",
+                         "Queue as an install icon on the XMB"};
     int r = ui_menu(k == 1 ? "INSTALL PACKAGE" : "INSTALL PACKAGES", how, NULL, 2, 0);
     if (r == 0) {
         if (to_packages(good, k))
-            ui_message("INSTALL PACKAGE", C_GREEN,
-                       "Ready. On the XMB, open Game > Package Manager > Install Package Files > PS3 System Storage.\n\n"
-                       "Delete it from hdd0:/packages once it is installed.");
+            ui_message(
+                "INSTALL PACKAGE", C_GREEN,
+                "Ready. On the XMB, open Game > Package Manager > Install Package Files > PS3 System Storage.\n\n"
+                "Delete it from hdd0:/packages once it is installed.");
     } else if (r == 1) {
         int ok = 0;
         for (int i = 0; i < k; i++)
             ok += queue(good[i]);
         snprintf(msg, sizeof(msg),
-                 "%d of %d queued. They appear in the XMB's Game column after the PS3 restarts (HOME > Exit / power).", ok, k);
+                 "%d of %d queued. They appear in the XMB's Game column after the PS3 restarts (HOME > Exit / power).",
+                 ok, k);
         ui_message("INSTALL PACKAGE", ok == k ? C_GREEN : C_RED, msg);
     }
 }
@@ -142,9 +145,10 @@ void ps3pkg_menu(void)
         }
     }
     if (!n) {
-        ui_message("INSTALL PACKAGES", C_YELLOW,
-                   "No packages found. They are looked for at the top of each drive and in its packages and PKG folders; "
-                   "anywhere else, open the .pkg in the file browser.");
+        ui_message(
+            "INSTALL PACKAGES", C_YELLOW,
+            "No packages found. They are looked for at the top of each drive and in its packages and PKG folders; "
+            "anywhere else, open the .pkg in the file browser.");
         return;
     }
     items[0] = "All of these";

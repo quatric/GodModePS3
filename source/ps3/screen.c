@@ -17,8 +17,8 @@
 static gcmContextData *ctx;
 static void *host;
 static uint32_t *fb[BUFS];
-static uint8_t *snap[BUFS]; /* the picture each buffer holds, to find the rows that changed */
-static bool redraw[BUFS];   /* everything: the first time, and after a new border */
+static uint8_t *snap[BUFS];            /* the picture each buffer holds, to find the rows that changed */
+static bool redraw[BUFS];              /* everything: the first time, and after a new border */
 static int tv_w, tv_h, pw, ph, px, py; /* the TV, the picture's size and place on it */
 
 static uint8_t xfb[STRIDE * SCREEN_H] __attribute__((aligned(128)));

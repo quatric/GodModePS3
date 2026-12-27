@@ -24,7 +24,7 @@ void update_start(int argc, char **argv)
     if (argc > 0 && argv && argv[0]) PS3UPDATE_SetAppPath(argv[0]);
     PS3UPDATE_SetQuitCheck(quit_check);
     PS3UPDATE_SetUserAgent("GodModePS3/" GMW_VERSION
-                            " ( https://github.com/quatric/GodModePS3 )"); /* MusicBrainz asks for it */
+                           " ( https://github.com/quatric/GodModePS3 )"); /* MusicBrainz asks for it */
     PS3UPDATE_Start("quatric", "GodModePS3", GMW_VERSION);
 }
 
@@ -54,9 +54,10 @@ int update_check_now(void)
     if (st == PS3UPDATE_AVAILABLE) return update_dialog();
     snprintf(text, sizeof(text), "There is no release newer than this version (%s).", GMW_VERSION);
     ui_message("UPDATE", st == PS3UPDATE_UP_TO_DATE ? C_GREEN : C_RED,
-               st == PS3UPDATE_UP_TO_DATE ? text
-                                          : "No answer about a newer version: the network or GitHub can't be reached, or "
-                                            "there is no release yet.");
+               st == PS3UPDATE_UP_TO_DATE
+                   ? text
+                   : "No answer about a newer version: the network or GitHub can't be reached, or "
+                     "there is no release yet.");
     return 1;
 }
 
@@ -72,8 +73,8 @@ static int update_dialog(void)
     char text[320];
     snprintf(text, sizeof(text), "%s\n\n%s", PS3UPDATE_Message(),
              PS3UPDATE_CanInstall() ? "Download and install it now?"
-                                     : "Get it from:\n"
-                                       "github.com/quatric/GodModePS3/releases");
+                                    : "Get it from:\n"
+                                      "github.com/quatric/GodModePS3/releases");
     if (!PS3UPDATE_CanInstall()) {
         ui_message("UPDATE AVAILABLE", C_CYAN, text);
         return 1;
@@ -104,7 +105,8 @@ static int update_dialog(void)
         if (pkg && pkg[0]) {
             snprintf(text, sizeof(text),
                      "The new version was saved as\n%s\n\nInstall it from the XMB: Game > Package Manager > Install "
-                     "Package Files.", pkg);
+                     "Package Files.",
+                     pkg);
             ui_message("DOWNLOADED", C_GREEN, text);
             return 1;
         }

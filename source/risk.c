@@ -11,8 +11,8 @@
 #include "input.h"
 #include "vfs.h"
 
-static u32 g_unlocked;    /* one bit per protected drive, so each asks for its own code */
-static bool g_forced;     /* persistent "always unlocked" switch */
+static u32 g_unlocked; /* one bit per protected drive, so each asks for its own code */
+static bool g_forced;  /* persistent "always unlocked" switch */
 
 bool risk_any_unlocked(void)
 {
@@ -39,7 +39,8 @@ static const u32 KONAMI[10] = {
     WPAD_BUTTON_UP,    WPAD_BUTTON_UP,   WPAD_BUTTON_DOWN,  WPAD_BUTTON_DOWN, WPAD_BUTTON_LEFT,
     WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_B,    WPAD_BUTTON_A,
 };
-static const char *const KONAMI_GLYPH[10] = {"UP", "UP", "DOWN", "DOWN", "LEFT", "RIGHT", "LEFT", "RIGHT", "Circle", "Cross"};
+static const char *const KONAMI_GLYPH[10] = {"UP",    "UP",   "DOWN",  "DOWN",   "LEFT",
+                                             "RIGHT", "LEFT", "RIGHT", "Circle", "Cross"};
 
 /* Full-screen warning followed by the Konami code. `lines` are the warning
  * text, `title` the red banner. HOME cancels. */
@@ -135,7 +136,8 @@ static bool under(const char *p, const char *d)
 
 static const char *flash_reason(const char *p)
 {
-    static const char *const tops[] = {"", "/", "/sys", "/vsh", "/vsh/etc", "/vsh/resource", "/data", "/ps1emu", "/ps2emu"};
+    static const char *const tops[] = {"",      "/",       "/sys",   "/vsh", "/vsh/etc", "/vsh/resource",
+                                       "/data", "/ps1emu", "/ps2emu"};
     for (unsigned i = 0; i < sizeof(tops) / sizeof(tops[0]); i++)
         if (!strcmp(p, tops[i])) return "This is one of the system flash's own top folders.";
     if (under(p, "/sys")) return "This is part of the PS3's operating system (/sys), which it needs to start.";
@@ -149,7 +151,8 @@ static const char *hdd_reason(const char *p)
 {
     static const char *const tops[] = {"", "/", "/home", "/game", "/vsh", "/mms", "/data"};
     for (unsigned i = 0; i < sizeof(tops) / sizeof(tops[0]); i++)
-        if (!strcmp(p, tops[i])) return "This is one of the system's own folders: every user, save and game is in them.";
+        if (!strcmp(p, tops[i]))
+            return "This is one of the system's own folders: every user, save and game is in them.";
     return NULL;
 }
 
@@ -184,10 +187,11 @@ static bool brick_refused(const char *path, const char *what)
     const char *why = risk_brick_reason(path);
     if (!why) return false;
     char m[400];
-    snprintf(m, sizeof(m),
-             "GodModePS3 won't %s this:\n\n%s\n\nThis change could leave the PS3 unable to start, so it is refused even "
-             "in Risky Mode.",
-             what ? what : "change", why);
+    snprintf(
+        m, sizeof(m),
+        "GodModePS3 won't %s this:\n\n%s\n\nThis change could leave the PS3 unable to start, so it is refused even "
+        "in Risky Mode.",
+        what ? what : "change", why);
     ui_message("WOULD BRICK THE PS3", C_RED, m);
     return true;
 }

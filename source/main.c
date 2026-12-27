@@ -53,9 +53,10 @@ int main(int argc, char **argv)
         if (!risk_toggle_forced())
             ui_message("RISKY MODE", C_RED, "Could not save the setting. Is the hard disk full?");
         else if (risk_forced())
-            ui_message("RISKY MODE FORCED ON", C_RED,
-                       "Dangerous permissions are now ALWAYS enabled, and stay that way every time this program starts. "
-                       "Nothing will ask for a warning or code first.");
+            ui_message(
+                "RISKY MODE FORCED ON", C_RED,
+                "Dangerous permissions are now ALWAYS enabled, and stay that way every time this program starts. "
+                "Nothing will ask for a warning or code first.");
         else
             ui_message("RISKY MODE OFF", C_GREEN,
                        "Dangerous permissions are no longer forced. Risky changes ask for the warning and code again.");

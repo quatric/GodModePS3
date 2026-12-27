@@ -79,7 +79,13 @@
 extern "C" {
 #endif
 
-#define MIIDRAW_VERSION "1.5.1"   /* 1.1.0 (HBC 1.11.0): the Wii's body, mii_view; 1.1.1: its depth; 1.2.0 (HBC 1.12.0): crowds; 1.2.1: levels by eye, hair whole; 1.3.0: animations loop or play once (mii_anim_frame), 4-byte rotation keys (bodyWallow); 1.4.0: the Mii Channel's look (env shading, the shadow, faces for the animations); 1.4.1: the C matrix product, not libogc's paired-single one; 1.5.0: Z writes left on (the effects, GPU faces: a crowd in the clear colour), mii_fx_place_in, mii_fx_state.replaced, pose.reuse for mii_body_pose and mii_fx_place; 1.5.1: the shadow on the floor at every height and build, not lifted with the feet */
+#define MIIDRAW_VERSION                                                                                                \
+    "1.5.1" /* 1.1.0 (HBC 1.11.0): the Wii's body, mii_view; 1.1.1: its depth; 1.2.0 (HBC 1.12.0): crowds; 1.2.1:      \
+               levels by eye, hair whole; 1.3.0: animations loop or play once (mii_anim_frame), 4-byte rotation keys   \
+               (bodyWallow); 1.4.0: the Mii Channel's look (env shading, the shadow, faces for the animations); 1.4.1: \
+               the C matrix product, not libogc's paired-single one; 1.5.0: Z writes left on (the effects, GPU faces:  \
+               a crowd in the clear colour), mii_fx_place_in, mii_fx_state.replaced, pose.reuse for mii_body_pose and  \
+               mii_fx_place; 1.5.1: the shadow on the floor at every height and build, not lifted with the feet */
 #define MII_RES_PATH "sd:/mii/RFL_Res.dat"
 
 /* ---- The face models ----------------------------------------------------- */
@@ -87,12 +93,12 @@ extern "C" {
 /* RFL_Res.dat, checked: 18 archives, a version RFL accepts (0x39D on), every
  * archive and file inside the file. */
 typedef struct {
-	const uint8_t *data;
-	uint32_t size;
-	uint16_t version;
-	uint32_t arc[18];      /* each archive's offset */
-	uint16_t count[18];    /* its file count */
-	void *owned;           /* what mii_res_load allocated */
+    const uint8_t *data;
+    uint32_t size;
+    uint16_t version;
+    uint32_t arc[18];   /* each archive's offset */
+    uint16_t count[18]; /* its file count */
+    void *owned;        /* what mii_res_load allocated */
 } mii_res;
 
 /* Checks a copy in memory and refers to it (keep it alive). */
@@ -114,30 +120,30 @@ void mii_res_free(mii_res *res);
  * hands, and the trousers) and 21 animations (bodyWait, bodyGreeting,
  * bodyWalk, bodyRun, bodyTalk, ...). Without them mii_model_make builds a
  * body of its own. */
-#define MII_BODY_MALE_PATH "sd:/mii/maleBody.brres"
+#define MII_BODY_MALE_PATH   "sd:/mii/maleBody.brres"
 #define MII_BODY_FEMALE_PATH "sd:/mii/femaleBody.brres"
-#define MII_BODY_BONES 32
-#define MII_PALETTES 4
-#define MII_BODY_ANIMS 32
+#define MII_BODY_BONES       32
+#define MII_PALETTES         4
+#define MII_BODY_ANIMS       32
 
 typedef struct {
-	char name[20];
-	int parent;            /* bone index, or -1 */
-	int matrix;            /* the MDL0 matrix id its vertices use */
-	float s[3], r[3], t[3];   /* local bind scale, rotation (degrees, X then Y then Z), translation */
-	float bind_rot[3][3];  /* world rotation in the bind pose */
+    char name[20];
+    int parent;             /* bone index, or -1 */
+    int matrix;             /* the MDL0 matrix id its vertices use */
+    float s[3], r[3], t[3]; /* local bind scale, rotation (degrees, X then Y then Z), translation */
+    float bind_rot[3][3];   /* world rotation in the bind pose */
 } mii_bone;
 
 typedef struct {
-	char name[24];
-	int frames;
-	int loop;              /* 1: plays round and round (bodyWait); 0: once (bodyGreeting) */
-	struct {
-		uint32_t code;     /* CHR0 v3 code: what is animated, constant, its format */
-		float c[9];        /* constants: scale, rotation, translation (X Y Z each) */
-		const uint8_t *keys[9];   /* keyframes, where not constant */
-	} track[MII_BODY_BONES];
-	int has[MII_BODY_BONES];
+    char name[24];
+    int frames;
+    int loop; /* 1: plays round and round (bodyWait); 0: once (bodyGreeting) */
+    struct {
+        uint32_t code;          /* CHR0 v3 code: what is animated, constant, its format */
+        float c[9];             /* constants: scale, rotation, translation (X Y Z each) */
+        const uint8_t *keys[9]; /* keyframes, where not constant */
+    } track[MII_BODY_BONES];
+    int has[MII_BODY_BONES];
 } mii_anim;
 
 /* One MDL0 object as the GPU draws it: its own display list (the primitives'
@@ -145,32 +151,32 @@ typedef struct {
  * alone), with indexed matrix loads that take each bone's matrices from the
  * model's palette (GX_POSMTXARRAY, GX_NRMMTXARRAY) by matrix id. */
 typedef struct {
-	uint8_t *dl;           /* 32-byte aligned, padded with GX_NOPs */
-	uint32_t dl_size;
-	uint32_t vcd;          /* the MDL0 vertex descriptor (CP 0x50) */
-	int mesh;              /* 0 the shirt (with the hands), 1 the trousers */
-	int pos, nrm;          /* which of the vertex arrays */
+    uint8_t *dl; /* 32-byte aligned, padded with GX_NOPs */
+    uint32_t dl_size;
+    uint32_t vcd; /* the MDL0 vertex descriptor (CP 0x50) */
+    int mesh;     /* 0 the shirt (with the hands), 1 the trousers */
+    int pos, nrm; /* which of the vertex arrays */
 } mii_body_obj;
 
 /* A vertex array as the GPU reads it: a 32-byte aligned copy. */
 typedef struct {
-	uint8_t *gx;
-	uint32_t stride;
-	uint8_t fmt, frac;     /* GX_U8 .. GX_F32, and the fixed-point shift */
+    uint8_t *gx;
+    uint32_t stride;
+    uint8_t fmt, frac; /* GX_U8 .. GX_F32, and the fixed-point shift */
 } mii_body_array;
 
-#define MII_BODY_OBJS 8
-#define MII_BODY_MATRICES 64   /* matrix ids a body may use */
-#define MII_POSE_MEMO 16       /* poses a body remembers */
-#define MII_BODY_LODS 4        /* levels of detail mii_body_make_lods can add */
+#define MII_BODY_OBJS     8
+#define MII_BODY_MATRICES 64 /* matrix ids a body may use */
+#define MII_POSE_MEMO     16 /* poses a body remembers */
+#define MII_BODY_LODS     4  /* levels of detail mii_body_make_lods can add */
 
 /* A coarser body (mii_body_make_lods): each object's own display list, its
  * triangles a subset of the body's vertices (no new vertex data). */
 typedef struct {
-	uint8_t *dl[MII_BODY_OBJS];
-	uint32_t dl_size[MII_BODY_OBJS];
-	int tris;              /* triangles, all objects */
-	float err;             /* the largest fold this level made, in body units */
+    uint8_t *dl[MII_BODY_OBJS];
+    uint32_t dl_size[MII_BODY_OBJS];
+    int tris;  /* triangles, all objects */
+    float err; /* the largest fold this level made, in body units */
 } mii_body_lod;
 
 /* A pose's bones, local (each one's rotation and translation from its
@@ -179,59 +185,59 @@ typedef struct {
  * not passed to its children (only shadow_model's changes: the shadow
  * shrinks as a Mii leaves the ground). */
 typedef struct {
-	const void *a, *a2;    /* the animations (NULL: none), */
-	float f, f2, w;        /* their frames and the fade */
-	float r[MII_BODY_BONES][3][3], t[MII_BODY_BONES][3], s[MII_BODY_BONES][3];
+    const void *a, *a2; /* the animations (NULL: none), */
+    float f, f2, w;     /* their frames and the fade */
+    float r[MII_BODY_BONES][3][3], t[MII_BODY_BONES][3], s[MII_BODY_BONES][3];
 } mii_pose_memo;
 
 /* An I8 texture of the body's file, as the GPU reads it (32-byte aligned). */
 typedef struct {
-	uint8_t *gx;           /* NULL: the file has none */
-	uint16_t w, h;
+    uint8_t *gx; /* NULL: the file has none */
+    uint16_t w, h;
 } mii_body_tex;
 
 /* A loaded body. Read-only to the app once loaded: drawing writes only its
  * pose memo (below). */
 typedef struct {
-	uint8_t *data;         /* the file, kept: animation keys point into it */
-	uint32_t size;
-	int nbones;
-	mii_bone bone[MII_BODY_BONES];
-	int head, chest;       /* bone indexes */
-	int nverts;            /* skin vertices: a bone, a position and a normal in its space */
-	int vcap;
-	uint8_t *vbone;
-	float *vpos, *vnrm;
-	int ntris[2];          /* index triples into the skin vertices: shirt, trousers */
-	uint16_t *tris[2];
-	int nanims;
-	mii_anim anim[MII_BODY_ANIMS];
-	/* For the GPU: the objects, their arrays, and matrix id -> bone. */
-	int nobjs;
-	mii_body_obj obj[MII_BODY_OBJS];
-	mii_body_array pos_array[8], nrm_array[8];
-	int nmatrices;         /* matrix ids 0 .. nmatrices - 1 */
-	int8_t matrix_bone[MII_BODY_MATRICES];   /* the bone with that id, or -1 */
-	/* The last MII_POSE_MEMO poses drawn: Miis at the same frame of the same
-	 * animation pose once between them. Scratch, written by drawing: draw a
-	 * body's models from one thread. */
-	mii_pose_memo *memo;
-	int memo_next;
-	int wait_anim;         /* bodyWait's index (or -1): a pose's anim 0 */
-	uint32_t memo_hits, memo_misses;
-	/* The Mii Channel's look (sdk/mii 1.4.0), from the file's materials:
-	 * env, the light the shirt and trousers reflect (outer and pants: their
-	 * colour plus the texel squared, the texel picked by the normal as the
-	 * camera sees it); the shadow, a quad on the floor under shadow_model
-	 * (its texture's intensity the alpha, in shadow_rgb). */
-	mii_body_tex env, shadow_tex;
-	int shadow;            /* shadow_model's bone index, or -1 */
-	float shadow_half;     /* half the quad's side (37.5) */
-	uint8_t shadow_rgb[3];
-	/* Levels of detail (mii_body_make_lods): lod[0] is level 1. */
-	int full_tris;         /* the whole body's triangles */
-	int nlods;
-	mii_body_lod lod[MII_BODY_LODS];
+    uint8_t *data; /* the file, kept: animation keys point into it */
+    uint32_t size;
+    int nbones;
+    mii_bone bone[MII_BODY_BONES];
+    int head, chest; /* bone indexes */
+    int nverts;      /* skin vertices: a bone, a position and a normal in its space */
+    int vcap;
+    uint8_t *vbone;
+    float *vpos, *vnrm;
+    int ntris[2]; /* index triples into the skin vertices: shirt, trousers */
+    uint16_t *tris[2];
+    int nanims;
+    mii_anim anim[MII_BODY_ANIMS];
+    /* For the GPU: the objects, their arrays, and matrix id -> bone. */
+    int nobjs;
+    mii_body_obj obj[MII_BODY_OBJS];
+    mii_body_array pos_array[8], nrm_array[8];
+    int nmatrices;                         /* matrix ids 0 .. nmatrices - 1 */
+    int8_t matrix_bone[MII_BODY_MATRICES]; /* the bone with that id, or -1 */
+    /* The last MII_POSE_MEMO poses drawn: Miis at the same frame of the same
+     * animation pose once between them. Scratch, written by drawing: draw a
+     * body's models from one thread. */
+    mii_pose_memo *memo;
+    int memo_next;
+    int wait_anim; /* bodyWait's index (or -1): a pose's anim 0 */
+    uint32_t memo_hits, memo_misses;
+    /* The Mii Channel's look (sdk/mii 1.4.0), from the file's materials:
+     * env, the light the shirt and trousers reflect (outer and pants: their
+     * colour plus the texel squared, the texel picked by the normal as the
+     * camera sees it); the shadow, a quad on the floor under shadow_model
+     * (its texture's intensity the alpha, in shadow_rgb). */
+    mii_body_tex env, shadow_tex;
+    int shadow;        /* shadow_model's bone index, or -1 */
+    float shadow_half; /* half the quad's side (37.5) */
+    uint8_t shadow_rgb[3];
+    /* Levels of detail (mii_body_make_lods): lod[0] is level 1. */
+    int full_tris; /* the whole body's triangles */
+    int nlods;
+    mii_body_lod lod[MII_BODY_LODS];
 } mii_body;
 
 /* Checks and parses a copy in memory. On success it is taken over and
@@ -281,47 +287,47 @@ int mii_body_lod_for(const mii_body *body, float pixels_tall);
 /* ---- A Mii, built -------------------------------------------------------- */
 
 enum {
-	MII_EXPR_NORMAL,
-	MII_EXPR_SMILE,
-	MII_EXPR_ANGER,
-	MII_EXPR_SORROW,
-	MII_EXPR_SURPRISE,
-	MII_EXPR_BLINK,
-	MII_EXPR_OPEN_MOUTH,
-	MII_EXPR_COUNT
+    MII_EXPR_NORMAL,
+    MII_EXPR_SMILE,
+    MII_EXPR_ANGER,
+    MII_EXPR_SORROW,
+    MII_EXPR_SURPRISE,
+    MII_EXPR_BLINK,
+    MII_EXPR_OPEN_MOUTH,
+    MII_EXPR_COUNT
 };
 
-typedef struct mii_cache mii_cache;   /* below: parts shared between Miis */
+typedef struct mii_cache mii_cache; /* below: parts shared between Miis */
 
-#define MII_HEAD_LODS 4        /* coarser heads mii_model_opts.lods can ask for */
+#define MII_HEAD_LODS 4 /* coarser heads mii_model_opts.lods can ask for */
 
 /* One part's triangles, each vertex x y z, nx ny nz, s t. */
 typedef struct {
-	int count;             /* vertices, three to a triangle */
-	float *v;              /* as floats (on the Wii, freed once packed) */
-	uint32_t color;        /* 0xRRGGBBAA, for a part without a texture */
-	int tex;               /* MII_TEX_*, or -1 */
-	int flip;              /* mirrored: its triangles wind the other way */
-	/* Packed, as the GPU draws it (RFL keeps its shapes as s16 too): the
-	 * distinct vertices, each array 32-byte aligned in one block: positions
-	 * s16 x 3 with pos_frac fraction bits, normals s8 x 3 (6), texture
-	 * coordinates s16 x 2 (st_frac); and each corner's vertex. */
-	int nverts;
-	int pos_frac, st_frac;
-	uint8_t *pack;
-	uint32_t pack_nrm, pack_st;   /* where the normals and coordinates start */
-	uint16_t *idx;         /* count corners (on the Wii, in the display list instead) */
-	void *dl;              /* on the Wii: the triangles as a GX display list */
-	uint32_t dl_size;
-	/* Coarser levels (mii_model_opts.lods): fewer triangles over the same
-	 * vertices. On a PC each level's corners follow the full list in idx
-	 * (lod_first); on the Wii its own list follows in dl (lod_at, lod_size). */
-	int lods;
-	int lod_count[MII_HEAD_LODS];
-	uint32_t lod_first[MII_HEAD_LODS];
-	uint32_t lod_at[MII_HEAD_LODS], lod_size[MII_HEAD_LODS];
-	void *shared;          /* a mii_cache entry holding pack and dl (on a PC, idx), or NULL */
-	uint32_t whole;        /* with a cache: the hash it finds this part again by */
+    int count;      /* vertices, three to a triangle */
+    float *v;       /* as floats (on the Wii, freed once packed) */
+    uint32_t color; /* 0xRRGGBBAA, for a part without a texture */
+    int tex;        /* MII_TEX_*, or -1 */
+    int flip;       /* mirrored: its triangles wind the other way */
+    /* Packed, as the GPU draws it (RFL keeps its shapes as s16 too): the
+     * distinct vertices, each array 32-byte aligned in one block: positions
+     * s16 x 3 with pos_frac fraction bits, normals s8 x 3 (6), texture
+     * coordinates s16 x 2 (st_frac); and each corner's vertex. */
+    int nverts;
+    int pos_frac, st_frac;
+    uint8_t *pack;
+    uint32_t pack_nrm, pack_st; /* where the normals and coordinates start */
+    uint16_t *idx;              /* count corners (on the Wii, in the display list instead) */
+    void *dl;                   /* on the Wii: the triangles as a GX display list */
+    uint32_t dl_size;
+    /* Coarser levels (mii_model_opts.lods): fewer triangles over the same
+     * vertices. On a PC each level's corners follow the full list in idx
+     * (lod_first); on the Wii its own list follows in dl (lod_at, lod_size). */
+    int lods;
+    int lod_count[MII_HEAD_LODS];
+    uint32_t lod_first[MII_HEAD_LODS];
+    uint32_t lod_at[MII_HEAD_LODS], lod_size[MII_HEAD_LODS];
+    void *shared;   /* a mii_cache entry holding pack and dl (on a PC, idx), or NULL */
+    uint32_t whole; /* with a cache: the hash it finds this part again by */
 } mii_mesh;
 
 enum { MII_TEX_FACE, MII_TEX_CAP, MII_TEX_NOSELINE, MII_TEX_GLASS, MII_TEX_COUNT };
@@ -329,14 +335,14 @@ enum { MII_TEX_FACE, MII_TEX_CAP, MII_TEX_NOSELINE, MII_TEX_GLASS, MII_TEX_COUNT
 /* A texture: on the Wii, GX's RGB5A3 tiles (rgba NULL once built); on a PC,
  * linear RGBA bytes. */
 typedef struct {
-	int w, h;
-	int wrap_s, wrap_t;    /* 0 clamp, 1 repeat, 2 mirror (GX's values) */
-	uint8_t *rgba;
+    int w, h;
+    int wrap_s, wrap_t; /* 0 clamp, 1 repeat, 2 mirror (GX's values) */
+    uint8_t *rgba;
 #ifndef MII_NO_OGC
-	void *gx;              /* GX_TF_RGB5A3, 32-byte aligned */
-	GXTexObj obj;
+    void *gx; /* GX_TF_RGB5A3, 32-byte aligned */
+    GXTexObj obj;
 #endif
-	void *shared;          /* a mii_cache entry holding gx (on a PC, rgba), or NULL */
+    void *shared; /* a mii_cache entry holding gx (on a PC, rgba), or NULL */
 } mii_tex;
 
 /* The texture as GX's RGB5A3 (RFL's format for its faces): 4 x 4 tiles of
@@ -349,58 +355,70 @@ void mii_tex_rgb5a3(const mii_tex *t, uint8_t *out);
 /* Head parts, in drawing order: opaque, then (from MII_PART_MASK) the
  * translucent ones. Body parts follow. */
 enum {
-	MII_PART_BEARD, MII_PART_NOSE, MII_PART_FOREHEAD, MII_PART_HAIR, MII_PART_CAP,
-	MII_PART_FACELINE, MII_PART_MASK, MII_PART_NOSELINE, MII_PART_GLASS,
-	MII_HEAD_PARTS,
-	MII_BODY_TORSO = MII_HEAD_PARTS, MII_BODY_HIPS, MII_BODY_LEG, MII_BODY_SHOE,
-	MII_BODY_ARM, MII_BODY_HAND, MII_BODY_NECK,
-	MII_PARTS
+    MII_PART_BEARD,
+    MII_PART_NOSE,
+    MII_PART_FOREHEAD,
+    MII_PART_HAIR,
+    MII_PART_CAP,
+    MII_PART_FACELINE,
+    MII_PART_MASK,
+    MII_PART_NOSELINE,
+    MII_PART_GLASS,
+    MII_HEAD_PARTS,
+    MII_BODY_TORSO = MII_HEAD_PARTS,
+    MII_BODY_HIPS,
+    MII_BODY_LEG,
+    MII_BODY_SHOE,
+    MII_BODY_ARM,
+    MII_BODY_HAND,
+    MII_BODY_NECK,
+    MII_PARTS
 };
 
 /* A built Mii. Read what you need (m, the bounds below); the rest is the
  * library's own, written by building and drawing. */
 typedef struct {
-	mii m;
-	mii_mesh part[MII_PARTS];
-	mii_tex tex[MII_TEX_COUNT];
-	mii_tex mask[MII_EXPR_COUNT];
-	float body_scale[2];   /* width and height of the body, from build and height */
-	float head_y;          /* where the chin sits, body scaled */
-	float shoulder[3];     /* the right shoulder (mirror X for the left) */
-	float hip[3];          /* the right leg's top */
-	float arm_len;         /* shoulder to the hand's centre, unscaled */
-	float shoe[2];         /* a shoe's centre: height and how far forward */
-	/* With a Wii body (mii_model_set_body): */
-	const mii_body *body;
-	float bone_scale[MII_BODY_BONES][3];   /* each bone's own scale, from height and build */
-	float ground;          /* lifts the bind pose's feet to Y = 0 */
-	float *skin_pos, *skin_nrm;   /* posed by mii_body_skin (the CPU reference; made by its first call) */
-	/* The GPU's palette: each matrix id's position (3 x 4) and normal (3 x 3)
-	 * matrix, a ring of MII_PALETTES so a draw does not rewrite one the GPU
-	 * may still be reading: up to that many draws of this model between two
-	 * GX_DrawDone. */
-	float (*pal_pos)[3][4];
-	float (*pal_nrm)[3][3];
-	float (*pal_env)[3][4];   /* the texture matrices: each id's normal to the env texture */
-	/* The bones as the last draw posed them (mii_pose.reuse): each one's
-	 * matrices, and the head's place. */
-	float (*last_pm)[3][4];
-	float (*last_w)[3][4];   /* unscaled: the normals' rotation */
-	float last_head[3][4];
-	int posed;
-	int pal_next;
-	int pal_size;          /* entries in each: the body's matrix ids, rounded up to 8 */
-	uint32_t shirt, pants; /* colours, 0xRRGGBBAA */
-	int mask_size;         /* as built (mii_model_opts) */
-	unsigned expressions;
-	mii_cache *cache;
-	int gpu_faces, faces_pending;   /* mii_model_opts.gpu_faces; faces still to draw */
-	/* On the Wii, each head level as two display lists (made by its first
-	 * draw): the parts' state and triangles before the face, and after it,
-	 * so a draw is a few matrix loads, the face and two calls. Scratch,
-	 * written by drawing. */
-	void *head_dl[MII_HEAD_LODS + 1][2];
-	uint32_t head_dl_size[MII_HEAD_LODS + 1][2];
+    mii m;
+    mii_mesh part[MII_PARTS];
+    mii_tex tex[MII_TEX_COUNT];
+    mii_tex mask[MII_EXPR_COUNT];
+    float body_scale[2]; /* width and height of the body, from build and height */
+    float head_y;        /* where the chin sits, body scaled */
+    float shoulder[3];   /* the right shoulder (mirror X for the left) */
+    float hip[3];        /* the right leg's top */
+    float arm_len;       /* shoulder to the hand's centre, unscaled */
+    float shoe[2];       /* a shoe's centre: height and how far forward */
+    /* With a Wii body (mii_model_set_body): */
+    const mii_body *body;
+    float bone_scale[MII_BODY_BONES][3]; /* each bone's own scale, from height and build */
+    float ground;                        /* lifts the bind pose's feet to Y = 0 */
+    float *skin_pos, *skin_nrm;          /* posed by mii_body_skin (the CPU reference; made by its first call) */
+    /* The GPU's palette: each matrix id's position (3 x 4) and normal (3 x 3)
+     * matrix, a ring of MII_PALETTES so a draw does not rewrite one the GPU
+     * may still be reading: up to that many draws of this model between two
+     * GX_DrawDone. */
+    float (*pal_pos)[3][4];
+    float (*pal_nrm)[3][3];
+    float (*pal_env)[3][4]; /* the texture matrices: each id's normal to the env texture */
+    /* The bones as the last draw posed them (mii_pose.reuse): each one's
+     * matrices, and the head's place. */
+    float (*last_pm)[3][4];
+    float (*last_w)[3][4]; /* unscaled: the normals' rotation */
+    float last_head[3][4];
+    int posed;
+    int pal_next;
+    int pal_size;          /* entries in each: the body's matrix ids, rounded up to 8 */
+    uint32_t shirt, pants; /* colours, 0xRRGGBBAA */
+    int mask_size;         /* as built (mii_model_opts) */
+    unsigned expressions;
+    mii_cache *cache;
+    int gpu_faces, faces_pending; /* mii_model_opts.gpu_faces; faces still to draw */
+    /* On the Wii, each head level as two display lists (made by its first
+     * draw): the parts' state and triangles before the face, and after it,
+     * so a draw is a few matrix loads, the face and two calls. Scratch,
+     * written by drawing. */
+    void *head_dl[MII_HEAD_LODS + 1][2];
+    uint32_t head_dl_size[MII_HEAD_LODS + 1][2];
 } mii_model;
 
 /* Which expressions' faces to build: MII_EXPR_BIT(MII_EXPR_SMILE) | ...
@@ -408,7 +426,7 @@ typedef struct {
  * those you draw, as RFLInitCharModel's expression flags do. The normal
  * face is always built; drawing one not built draws it. */
 #define MII_EXPR_BIT(e) (1u << (e))
-#define MII_EXPRS_ALL ((1u << MII_EXPR_COUNT) - 1)
+#define MII_EXPRS_ALL   ((1u << MII_EXPR_COUNT) - 1)
 
 /* Miis built with one cache share the parts that come out the same: the
  * same hair, face shape, nose or glasses, the same textures, even the same
@@ -421,23 +439,23 @@ void mii_cache_free(mii_cache *cache);
 void mii_cache_stats(const mii_cache *cache, int *entries, uint32_t *bytes, int *users);
 
 typedef struct {
-	int mask_size;         /* the face texture's side: 32, 64, 128 or 256 (0: 128) */
-	unsigned expressions;  /* MII_EXPR_BIT()s (0: all of them) */
-	mii_cache *cache;      /* share identical parts with other Miis built with it, or NULL */
-	/* Coarser heads for Miis far off, drawn by mii_pose.lod: 0 to
-	 * MII_HEAD_LODS levels, each changing the head by no more than half a
-	 * pixel at a Mii 150, 90, 50 and 25 pixels tall (drawn smaller: from
-	 * 90, 39, 30.5 and 25), the hair by a quarter.
-	 * A head is about 480 triangles, more than a far body: in a crowd the
-	 * GPU's time is mostly heads (REVIEW.md, 1.11.8). Some ms to build;
-	 * Miis sharing a part through a cache share its levels. */
-	int lods;
-	/* 1: the faces drawn by the GPU, as RFL does (RFLiMakeTexture): about
-	 * 0.08 ms each against 1 to 6 ms on the CPU. They need the EFB, so
-	 * mii_model_build leaves them to mii_model_make_faces, which the thread
-	 * that draws calls between frames (as mii_capture). Until then the
-	 * model draws without a face. A PC build draws them on the CPU. */
-	int gpu_faces;
+    int mask_size;        /* the face texture's side: 32, 64, 128 or 256 (0: 128) */
+    unsigned expressions; /* MII_EXPR_BIT()s (0: all of them) */
+    mii_cache *cache;     /* share identical parts with other Miis built with it, or NULL */
+    /* Coarser heads for Miis far off, drawn by mii_pose.lod: 0 to
+     * MII_HEAD_LODS levels, each changing the head by no more than half a
+     * pixel at a Mii 150, 90, 50 and 25 pixels tall (drawn smaller: from
+     * 90, 39, 30.5 and 25), the hair by a quarter.
+     * A head is about 480 triangles, more than a far body: in a crowd the
+     * GPU's time is mostly heads (REVIEW.md, 1.11.8). Some ms to build;
+     * Miis sharing a part through a cache share its levels. */
+    int lods;
+    /* 1: the faces drawn by the GPU, as RFL does (RFLiMakeTexture): about
+     * 0.08 ms each against 1 to 6 ms on the CPU. They need the EFB, so
+     * mii_model_build leaves them to mii_model_make_faces, which the thread
+     * that draws calls between frames (as mii_capture). Until then the
+     * model draws without a face. A PC build draws them on the CPU. */
+    int gpu_faces;
 } mii_model_opts;
 
 /* Builds a Mii (opts NULL: 128 px, every expression). Free it with
@@ -477,48 +495,48 @@ int mii_strips(const uint16_t *tri, int ntri, uint16_t *out, uint16_t *lens);
 
 /* Angles in radians. All 0: standing, facing the camera, arms down. */
 typedef struct {
-	float yaw;             /* the whole Mii, about Y */
-	float head_yaw, head_pitch, head_roll;
-	float arm_raise[2];    /* right, left: out to the side (pi/2 level, pi up) */
-	float arm_swing[2];    /* forward (+) and back */
-	float leg_swing[2];
-	float bob;             /* up and down, in head units (a step, a jump) */
-	float breathe;         /* 0 to 1: the chest a little fuller */
-	int expression;        /* MII_EXPR_* */
-	int head_only;         /* no body: the head, chin at Y = 0 */
-	/* With a Wii body: 1 + one of its animations (mii_body_anim), or 0 to
-	 * stand still (Wait's first frame); at this frame, counted at 60 a
-	 * second and wrapping round. The arm, leg and breathing fields above
-	 * are for the built body. */
-	int anim;
-	float frame;
-	/* A cross-fade from the animation before, so a change of animation does
-	 * not snap: from_anim and from_frame as anim and frame were, and
-	 * from_weight its share, 1 at the change down to 0 (0.3 to 0.4 s is
-	 * usual; mii_fade_weight). Each bone's rotation is blended as a
-	 * quaternion (the short way), its position linearly. 0: no fade.
-	 * Frames wrap: let a looping animation (bodyWait) play on as it fades,
-	 * but hold a finished one-shot (bodyGreeting) at its last frame, or the
-	 * fade blends toward it starting over; mii_anim_frame does both. */
-	int from_anim;
-	float from_frame;
-	float from_weight;
-	/* 1: the bones as this model's last draw posed them, the fields above
-	 * unread but the head's angles and the expression: a Mii far off posed
-	 * every second or fourth frame costs about a third. mii_body_pose and
-	 * mii_fx_place take them too: effects placed after the Mii is drawn
-	 * (with reuse 1) follow it without posing it again. */
-	int reuse;
-	/* 0 the whole Mii; 1 to 4 coarser levels for a Mii far off
-	 * (mii_body_lod_for): the Wii body's (mii_body_make_lods) and the
-	 * head's (mii_model_opts.lods), each as far as it has levels. */
-	int lod;
-	/* 1: the Wii body's shadow under it (mii_body_shadow), drawn after the
-	 * Mii, see-through, testing Z but not writing it. */
-	int shadow;
-	/* The ground this far under the Mii's feet (body units; a Mii picked up
-	 * and carried): the shadow stays on it, smaller the higher the Mii. */
-	float shadow_drop;
+    float yaw; /* the whole Mii, about Y */
+    float head_yaw, head_pitch, head_roll;
+    float arm_raise[2]; /* right, left: out to the side (pi/2 level, pi up) */
+    float arm_swing[2]; /* forward (+) and back */
+    float leg_swing[2];
+    float bob;      /* up and down, in head units (a step, a jump) */
+    float breathe;  /* 0 to 1: the chest a little fuller */
+    int expression; /* MII_EXPR_* */
+    int head_only;  /* no body: the head, chin at Y = 0 */
+    /* With a Wii body: 1 + one of its animations (mii_body_anim), or 0 to
+     * stand still (Wait's first frame); at this frame, counted at 60 a
+     * second and wrapping round. The arm, leg and breathing fields above
+     * are for the built body. */
+    int anim;
+    float frame;
+    /* A cross-fade from the animation before, so a change of animation does
+     * not snap: from_anim and from_frame as anim and frame were, and
+     * from_weight its share, 1 at the change down to 0 (0.3 to 0.4 s is
+     * usual; mii_fade_weight). Each bone's rotation is blended as a
+     * quaternion (the short way), its position linearly. 0: no fade.
+     * Frames wrap: let a looping animation (bodyWait) play on as it fades,
+     * but hold a finished one-shot (bodyGreeting) at its last frame, or the
+     * fade blends toward it starting over; mii_anim_frame does both. */
+    int from_anim;
+    float from_frame;
+    float from_weight;
+    /* 1: the bones as this model's last draw posed them, the fields above
+     * unread but the head's angles and the expression: a Mii far off posed
+     * every second or fourth frame costs about a third. mii_body_pose and
+     * mii_fx_place take them too: effects placed after the Mii is drawn
+     * (with reuse 1) follow it without posing it again. */
+    int reuse;
+    /* 0 the whole Mii; 1 to 4 coarser levels for a Mii far off
+     * (mii_body_lod_for): the Wii body's (mii_body_make_lods) and the
+     * head's (mii_model_opts.lods), each as far as it has levels. */
+    int lod;
+    /* 1: the Wii body's shadow under it (mii_body_shadow), drawn after the
+     * Mii, see-through, testing Z but not writing it. */
+    int shadow;
+    /* The ground this far under the Mii's feet (body units; a Mii picked up
+     * and carried): the shadow stays on it, smaller the higher the Mii. */
+    float shadow_drop;
 } mii_pose;
 
 /* The weight for a cross-fade `seconds` after a change of animation that
@@ -544,7 +562,7 @@ void mii_body_matrices(const mii_model *model, const mii_pose *pose, float pos[]
 /* The same, from a pose mii_body_pose worked out (model, its body and the
  * arrays must be valid: no checks). */
 void mii_body_matrices_posed(const mii_model *model, float rot[][3][3], float at[][3], float pos[][3][4],
-							 float nrm[][3][3]);
+                             float nrm[][3][3]);
 /* Where the shadow lies for the pose: a matrix taking the unit square (X
  * and Z from -1 to 1, Y 0) to the body's space, as the Mii Channel's
  * shadow_model has it: on the ground under the Mii (Y = 0, where the feet
@@ -570,8 +588,7 @@ int mii_body_shadow(const mii_model *model, const mii_pose *pose, float m[3][4])
 int mii_fx_place(const mii_model *model, const mii_pose *pose, int head, float at[3][4]);
 /* mii_fx_place for a Mii drawn with mii_draw's `place` (NULL: none, as
  * mii_fx_place): at = place times the Mii's own. */
-int mii_fx_place_in(const mii_model *model, const mii_pose *pose, int head, const float place[3][4],
-					float at[3][4]);
+int mii_fx_place_in(const mii_model *model, const mii_pose *pose, int head, const float place[3][4], float at[3][4]);
 #ifndef MII_NO_OGC
 /* Each bone in the body's space as a matrix (rotation and position, the
  * scale not applied): mii_body_pose, each bone its parent's matrix times
@@ -616,92 +633,92 @@ void mii_model_bounds(const mii_model *model, int head_only, float *top, float *
  * vortex) push along the world's axes as given. */
 #define MII_FX_BREFF_PATH "sd:/mii/effect_nigaoe.breff"
 #define MII_FX_BREFT_PATH "sd:/mii/effect_nigaoe.breft"
-#define MII_FX_EMITTERS 256    /* emitters a file may hold */
-#define MII_FX_TEXTURES 32     /* textures a file may hold */
-#define MII_FX_TRACKS 16       /* curves per emitter, particle and emitter each */
-#define MII_FX_NAMES 8         /* names a texture or child curve may use */
-#define MII_FX_INSTANCES 16    /* emitters playing at once */
-#define MII_FX_PARTICLES 128   /* particles at once */
+#define MII_FX_EMITTERS   256 /* emitters a file may hold */
+#define MII_FX_TEXTURES   32  /* textures a file may hold */
+#define MII_FX_TRACKS     16  /* curves per emitter, particle and emitter each */
+#define MII_FX_NAMES      8   /* names a texture or child curve may use */
+#define MII_FX_INSTANCES  16  /* emitters playing at once */
+#define MII_FX_PARTICLES  128 /* particles at once */
 
 /* A curve's key, as read: values unpacked by component (colours 0 to 255). */
 typedef struct {
-	uint16_t frame;
-	uint8_t interp;        /* 0 linear, 1 smooth, 2 step */
-	uint8_t random;        /* 1: the value is drawn from range entry `ref` */
-	uint8_t child;         /* a child key: 1 an emitter (0, a particle, is not played) */
-	uint16_t ref;          /* a texture or child key: the curve's name index; random: the range entry */
-	float v[6];
+    uint16_t frame;
+    uint8_t interp; /* 0 linear, 1 smooth, 2 step */
+    uint8_t random; /* 1: the value is drawn from range entry `ref` */
+    uint8_t child;  /* a child key: 1 an emitter (0, a particle, is not played) */
+    uint16_t ref;   /* a texture or child key: the curve's name index; random: the range entry */
+    float v[6];
 } mii_fx_key;
 
 /* A range entry: each component lo + span * a random 0..1, negated half the
  * time with sign. */
 typedef struct {
-	float lo[6], span[6];
-	uint8_t sign;
+    float lo[6], span[6];
+    uint8_t sign;
 } mii_fx_range;
 
 /* One curve ("track"): what it drives (kind), over how many frames. */
 typedef struct {
-	uint8_t kind;          /* NW4R's kind number; 0xFF for one not played */
-	uint8_t type;          /* 0 u8, 3 f32, 4 texture, 5 child, 6 rotation */
-	uint8_t mask;          /* the components it sets */
-	uint8_t flags;         /* 0x20 loops for ever, 0x40 ping-pong, 0x80 stretched over the life */
-	uint8_t loop;          /* times round */
-	uint8_t coord, target; /* fields: 1 the emitter's axes (else the world's); 1 moves the position (else the speed) */
-	uint16_t frames;
-	uint16_t nkeys, nranges;
-	uint32_t key, range;   /* the first of each in mii_fx's arrays */
-	float dir[3];          /* gravity's direction */
-	int16_t ref[MII_FX_NAMES];   /* the names as textures (texture curve) or emitters (child), -1 if missing */
+    uint8_t kind;          /* NW4R's kind number; 0xFF for one not played */
+    uint8_t type;          /* 0 u8, 3 f32, 4 texture, 5 child, 6 rotation */
+    uint8_t mask;          /* the components it sets */
+    uint8_t flags;         /* 0x20 loops for ever, 0x40 ping-pong, 0x80 stretched over the life */
+    uint8_t loop;          /* times round */
+    uint8_t coord, target; /* fields: 1 the emitter's axes (else the world's); 1 moves the position (else the speed) */
+    uint16_t frames;
+    uint16_t nkeys, nranges;
+    uint32_t key, range;       /* the first of each in mii_fx's arrays */
+    float dir[3];              /* gravity's direction */
+    int16_t ref[MII_FX_NAMES]; /* the names as textures (texture curve) or emitters (child), -1 if missing */
 } mii_fx_curve;
 
 /* One emitter, as read. */
 typedef struct {
-	char name[32];
-	uint32_t common, emit_flag;   /* NW4R's flags; emit_flag's low byte is the form (0 disc, 7 cylinder, 9 point) */
-	uint16_t emit_life;    /* frames it emits (with common & 4 or 65535: for ever) */
-	uint16_t ptcl_life, start, interval, div;
-	int8_t life_rnd, emit_rnd, vel_rnd, size_rnd;   /* percentages */
-	float emit;            /* particles per emission */
-	float param[6];        /* the form's: radius, inner %, start and end angle, then per form */
-	float v_radial, v_yaxis, v_random, v_normal, v_normal_cone, v_spec, v_spec_cone, spec_dir[3];
-	float scale[3], rot[3], trans[3];   /* its place (radians) */
-	uint32_t seed;         /* 0: random */
-	uint8_t bb;            /* billboard: 0 normal, 2 turned along the motion (1, 3: as 0) */
-	uint16_t draw;         /* 1 Z test, 2 Z update, 4 Z before the texture, 0x400 hidden */
-	uint8_t cmp[3];        /* alpha compare: GXCompare, GXCompare, GXAlphaOp */
-	uint8_t ref[2];        /* and its references */
-	uint8_t blend[4];      /* GXBlendMode, source and destination GXBlendFactor, GXLogicOp */
-	uint8_t zfunc;
-	uint8_t color[2][4];   /* primary and secondary, rgba */
-	float size[2], pscale[2], prot[3];   /* a particle's size, scale and rotation at birth */
-	uint16_t wrap;         /* S in bits 0-1, T in 2-3: 0 clamp, 1 repeat, 2 mirror */
-	int tex;               /* its texture, or -1 */
-	int ntracks, ninit;    /* particle curves, the first ninit applied at birth only */
-	int nemit_tracks;      /* emitter curves (translation, emission, ...) after them */
-	uint32_t track;        /* the first, in mii_fx's curves */
+    char name[32];
+    uint32_t common, emit_flag; /* NW4R's flags; emit_flag's low byte is the form (0 disc, 7 cylinder, 9 point) */
+    uint16_t emit_life;         /* frames it emits (with common & 4 or 65535: for ever) */
+    uint16_t ptcl_life, start, interval, div;
+    int8_t life_rnd, emit_rnd, vel_rnd, size_rnd; /* percentages */
+    float emit;                                   /* particles per emission */
+    float param[6];                               /* the form's: radius, inner %, start and end angle, then per form */
+    float v_radial, v_yaxis, v_random, v_normal, v_normal_cone, v_spec, v_spec_cone, spec_dir[3];
+    float scale[3], rot[3], trans[3]; /* its place (radians) */
+    uint32_t seed;                    /* 0: random */
+    uint8_t bb;                       /* billboard: 0 normal, 2 turned along the motion (1, 3: as 0) */
+    uint16_t draw;                    /* 1 Z test, 2 Z update, 4 Z before the texture, 0x400 hidden */
+    uint8_t cmp[3];                   /* alpha compare: GXCompare, GXCompare, GXAlphaOp */
+    uint8_t ref[2];                   /* and its references */
+    uint8_t blend[4];                 /* GXBlendMode, source and destination GXBlendFactor, GXLogicOp */
+    uint8_t zfunc;
+    uint8_t color[2][4];               /* primary and secondary, rgba */
+    float size[2], pscale[2], prot[3]; /* a particle's size, scale and rotation at birth */
+    uint16_t wrap;                     /* S in bits 0-1, T in 2-3: 0 clamp, 1 repeat, 2 mirror */
+    int tex;                           /* its texture, or -1 */
+    int ntracks, ninit;                /* particle curves, the first ninit applied at birth only */
+    int nemit_tracks;                  /* emitter curves (translation, emission, ...) after them */
+    uint32_t track;                    /* the first, in mii_fx's curves */
 } mii_fx_emitter;
 
 /* A texture as the GPU reads it (format GX_TF_*: I4 to RGBA8, CMPR; level 0). */
 typedef struct {
-	char name[24];
-	uint16_t w, h;
-	uint8_t fmt;
-	uint32_t size;
-	void *gx;              /* 32-byte aligned, out of the cache (on a PC, a copy); NULL: a format not drawn */
+    char name[24];
+    uint16_t w, h;
+    uint8_t fmt;
+    uint32_t size;
+    void *gx; /* 32-byte aligned, out of the cache (on a PC, a copy); NULL: a format not drawn */
 } mii_fx_tex;
 
 /* The loaded files. Read-only once loaded; any number of mii_fx_states can
  * play from one. */
 typedef struct {
-	int nemitters;
-	mii_fx_emitter *emitter;
-	int ntex;
-	mii_fx_tex tex[MII_FX_TEXTURES];
-	int ncurves, nkeys, nranges;
-	mii_fx_curve *curve;
-	mii_fx_key *key;
-	mii_fx_range *range;
+    int nemitters;
+    mii_fx_emitter *emitter;
+    int ntex;
+    mii_fx_tex tex[MII_FX_TEXTURES];
+    int ncurves, nkeys, nranges;
+    mii_fx_curve *curve;
+    mii_fx_key *key;
+    mii_fx_range *range;
 } mii_fx;
 
 /* Checks and reads the two files in memory (breft may be NULL: nothing
@@ -718,38 +735,38 @@ int mii_fx_find(const mii_fx *fx, const char *name);
 /* Emitters playing and their particles: fixed pools (no allocation once
  * started); when one is full the oldest goes. About 25 KB. */
 typedef struct {
-	int16_t emitter;       /* -1: free */
-	uint16_t gen;
-	uint32_t tick, serial, stepped, rng;
-	float at[3][4];
-	float accum;           /* particles owed */
-	int emitted;
+    int16_t emitter; /* -1: free */
+    uint16_t gen;
+    uint32_t tick, serial, stepped, rng;
+    float at[3][4];
+    float accum; /* particles owed */
+    int emitted;
 } mii_fx_inst;
 
 typedef struct {
-	int16_t emitter;       /* -1: free */
-	int16_t tex;
-	uint16_t age, life;    /* frames */
-	uint32_t serial, seed;
-	float pos[3], vel[3];  /* in the world, units a frame */
-	float m[3][4];         /* the emitter's place at its birth */
-	float at[3][3];        /* the app's matrix then, without its translation (for children) */
-	float size[2], scale[2], rot[3];
-	float color[2][4];     /* primary and secondary rgba, 0 to 255 */
+    int16_t emitter; /* -1: free */
+    int16_t tex;
+    uint16_t age, life; /* frames */
+    uint32_t serial, seed;
+    float pos[3], vel[3]; /* in the world, units a frame */
+    float m[3][4];        /* the emitter's place at its birth */
+    float at[3][3];       /* the app's matrix then, without its translation (for children) */
+    float size[2], scale[2], rot[3];
+    float color[2][4]; /* primary and secondary rgba, 0 to 255 */
 } mii_fx_ptcl;
 
 typedef struct {
-	const mii_fx *fx;
-	uint32_t seed, serial, frame;
-	uint16_t gen;
-	float frac;            /* part of a frame owed */
-	/* Emitters started in the place of one still playing, since
-	 * mii_fx_init: every one of MII_FX_INSTANCES busy, the oldest went
-	 * (its handle no longer plays). By mii_fx_play, and by the children a
-	 * particle starts in mii_fx_step. Read it, never written by the app. */
-	uint32_t replaced;
-	mii_fx_inst inst[MII_FX_INSTANCES];
-	mii_fx_ptcl ptcl[MII_FX_PARTICLES];
+    const mii_fx *fx;
+    uint32_t seed, serial, frame;
+    uint16_t gen;
+    float frac; /* part of a frame owed */
+    /* Emitters started in the place of one still playing, since
+     * mii_fx_init: every one of MII_FX_INSTANCES busy, the oldest went
+     * (its handle no longer plays). By mii_fx_play, and by the children a
+     * particle starts in mii_fx_step. Read it, never written by the app. */
+    uint32_t replaced;
+    mii_fx_inst inst[MII_FX_INSTANCES];
+    mii_fx_ptcl ptcl[MII_FX_PARTICLES];
 } mii_fx_state;
 
 /* Empties s, to play from fx. The same seed plays the same: the random
@@ -775,14 +792,14 @@ void mii_fx_step(mii_fx_state *s, float frames);
 
 /* A live particle, as drawn. */
 typedef struct {
-	float pos[3];          /* its centre, in the world */
-	float size[2];         /* width and height, in the world */
-	float rot;             /* about the line of sight, radians */
-	uint8_t color[4];      /* primary rgba: the texture's white */
-	uint8_t color2[3];     /* secondary rgb: the texture's black */
-	int tex;               /* in fx->tex, or -1 */
-	int emitter, age, life;
-	int hidden;            /* never drawn (Nc_talk01, which only carries the balloons) */
+    float pos[3];      /* its centre, in the world */
+    float size[2];     /* width and height, in the world */
+    float rot;         /* about the line of sight, radians */
+    uint8_t color[4];  /* primary rgba: the texture's white */
+    uint8_t color2[3]; /* secondary rgb: the texture's black */
+    int tex;           /* in fx->tex, or -1 */
+    int emitter, age, life;
+    int hidden; /* never drawn (Nc_talk01, which only carries the balloons) */
 } mii_fx_particle;
 
 /* The live particles, oldest first, up to max into out (NULL for none);
@@ -820,8 +837,8 @@ void mii_draw(const mii_model *model, const mii_pose *pose, Mtx view, Mtx place)
 /* Built with -DMII_PROFILE: where mii_draw's CPU time goes, in time base
  * ticks, summed over draws (zero it to start). */
 typedef struct {
-	uint64_t setup, pose, palette, body, head;
-	uint32_t draws;
+    uint64_t setup, pose, palette, body, head;
+    uint32_t draws;
 } mii_profile_ticks;
 extern mii_profile_ticks mii_profile;
 #endif
@@ -836,8 +853,7 @@ extern mii_profile_ticks mii_profile;
  * your viewport to that area, load `proj` with GX_PERSPECTIVE, then
  * mii_draw(model, pose, view, NULL). This is how to draw a Mii each frame:
  * no copies, no pixel-format change. */
-int mii_view(const mii_model *model, const mii_pose *pose, float aspect, float margin, Mtx44 proj,
-			 Mtx view);
+int mii_view(const mii_model *model, const mii_pose *pose, float aspect, float margin, Mtx44 proj, Mtx view);
 
 /* How many pixels tall the Mii stands on screen, drawn with this camera
  * (`view`), placing (`place`, or NULL) and perspective projection, in a
@@ -859,8 +875,8 @@ float mii_pixels_tall(const mii_model *model, Mtx view, Mtx place, Mtx44 proj, f
  * everything mii_draw changes: set yours again after (or at frame start).
  * For icons and stills; to show a Mii every frame, draw it in place with
  * mii_view and mii_draw: no copies, no pixel-format change. */
-int mii_capture(const mii_model *model, const mii_pose *pose, int w, int h, float margin,
-				float stretch_x, GXColor clear, void *dst);
+int mii_capture(const mii_model *model, const mii_pose *pose, int w, int h, float margin, float stretch_x,
+                GXColor clear, void *dst);
 
 /* A portrait: the head and shoulders, w x h, the head about two thirds of the height, with
  * alpha as mii_capture's. Same rules as mii_capture. */
@@ -874,7 +890,7 @@ int mii_icon(const mii_model *model, int expression, int size, GXColor backgroun
  * fx (NULL: none): play them placed by mii_fx_place on a head_only pose,
  * scaled down (by about half) to stay inside the icon. */
 int mii_icon_fx(const mii_model *model, int expression, const mii_fx_state *fx, int size, GXColor background,
-				void *dst);
+                void *dst);
 
 /* Draws a model's faces with the GPU (mii_model_opts.gpu_faces), as RFL's
  * RFLiMakeTexture: the parts as quads into the EFB's corner, coloured by

@@ -1940,7 +1940,7 @@ static void midi_start(midi_t *m)
 #ifdef GMW_AUTOTEST
 #define MLOG(...)                                                                                                      \
     do {                                                                                                               \
-        FILE *lf_ = fopen("hdd0:/gmwtest.log", "a");                                                                     \
+        FILE *lf_ = fopen("hdd0:/gmwtest.log", "a");                                                                   \
         if (lf_) {                                                                                                     \
             fprintf(lf_, __VA_ARGS__);                                                                                 \
             fclose(lf_);                                                                                               \

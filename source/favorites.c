@@ -32,7 +32,8 @@ static void name_of(const char *prog, char *out, size_t n)
     sfo_file s;
     snprintf(out, n, "%s", vfs_basename(prog));
     if (!vfs_parent(prog, dir, sizeof(dir)) || !vfs_parent(dir, up, sizeof(up))) return;
-    if (!vfs_join(sfo, sizeof(sfo), up, "PARAM.SFO") || !vfs_os_path(sfo, real, sizeof(real)) || !sfo_load(&s, real)) return;
+    if (!vfs_join(sfo, sizeof(sfo), up, "PARAM.SFO") || !vfs_os_path(sfo, real, sizeof(real)) || !sfo_load(&s, real))
+        return;
     char t[64];
     sfo_text(&s, "TITLE", t, sizeof(t));
     if (t[0]) snprintf(out, n, "%s", t);

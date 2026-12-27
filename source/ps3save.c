@@ -12,9 +12,9 @@
 #include "ui.h"
 #include "vfs.h"
 
-#define T         "SAVE DATA"
-#define SAVES_MAX 600
-#define USERS_MAX 32
+#define T          "SAVE DATA"
+#define SAVES_MAX  600
+#define USERS_MAX  32
 #define NO_ACCOUNT "0000000000000000"
 
 typedef struct {
@@ -128,7 +128,8 @@ static void sign(const char *dir, const place *user, bool unlock)
     sign_ids ids;
     char real[VFS_PATH_MAX], account[17];
     if (!sign_console(&ids)) {
-        ui_message(T, C_RED, "This console's firmware doesn't let programs sign saves (custom firmware or HEN is needed).");
+        ui_message(T, C_RED,
+                   "This console's firmware doesn't let programs sign saves (custom firmware or HEN is needed).");
         return;
     }
     if (!vfs_os_path(dir, real, sizeof(real))) return;
@@ -186,16 +187,21 @@ static void one_save(const place *from, const save *s)
     snprintf(dir, sizeof(dir), "%s/%s", from->dir, s->name);
     for (int at = 0;;) {
         static const char *const items[] = {
-            "Details", "Back up to a USB drive or card", "Copy to a user on this PS3 (and sign it for them)",
-            "Sign for a user of this PS3", "Remove the copy protection and sign", "Delete",
+            "Details",
+            "Back up to a USB drive or card",
+            "Copy to a user on this PS3 (and sign it for them)",
+            "Sign for a user of this PS3",
+            "Remove the copy protection and sign",
+            "Delete",
         };
         int r = ui_menu(s->title[0] ? s->title : s->name, (const char **)items, NULL, 6, at), n, k;
         if (r < 0) return;
         at = r;
         switch (r) {
         case 0:
-            snprintf(text, sizeof(text), "%s\n%s\n\nFolder: %s\nMade by user: %u\nPSN account on it: %s\nCopy protected: %s",
-                     s->title, s->detail, s->name, (unsigned)s->user, strcmp(s->account, NO_ACCOUNT) ? "yes" : "no",
+            snprintf(text, sizeof(text),
+                     "%s\n%s\n\nFolder: %s\nMade by user: %u\nPSN account on it: %s\nCopy protected: %s", s->title,
+                     s->detail, s->name, (unsigned)s->user, strcmp(s->account, NO_ACCOUNT) ? "yes" : "no",
                      s->locked ? "yes" : "no");
             ui_message(T, C_CYAN, text);
             break;
@@ -219,7 +225,8 @@ static void one_save(const place *from, const save *s)
         case 4:
             n = users(to);
             if (n && (k = pick("SIGN FOR", to, n)) >= 0 &&
-                ui_confirm(T, C_YELLOW, "This changes the save itself. Is there a backup of it, in case its game refuses it?"))
+                ui_confirm(T, C_YELLOW,
+                           "This changes the save itself. Is there a backup of it, in case its game refuses it?"))
                 sign(dir, &to[k], r == 4);
             break;
         case 5: {
@@ -234,7 +241,7 @@ static void one_save(const place *from, const save *s)
 static void browse(const place *from)
 {
     save *s = calloc(SAVES_MAX, sizeof(save));
-    char(*labels)[128] = calloc(SAVES_MAX, sizeof(*labels));
+    char (*labels)[128] = calloc(SAVES_MAX, sizeof(*labels));
     const char **items = calloc(SAVES_MAX + 1, sizeof(char *));
     int at = 0;
     while (s && labels && items) {
@@ -264,8 +271,9 @@ static void browse(const place *from)
         }
         int p = pick(from->id ? "BACK UP TO" : "COPY TO", to, k);
         if (p >= 0 && copy_saves(from, s, n, &to[p]))
-            ui_message(T, C_GREEN, from->id ? "All backed up."
-                                            : "Copied. Saves that came from another user or console still need signing.");
+            ui_message(T, C_GREEN,
+                       from->id ? "All backed up."
+                                : "Copied. Saves that came from another user or console still need signing.");
     }
     free(s);
     free(labels);

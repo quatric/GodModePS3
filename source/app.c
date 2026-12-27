@@ -506,7 +506,8 @@ static void draw_home(void)
             snprintf(note, sizeof(note), "NTFS");
         else if (d->ext)
             snprintf(note, sizeof(note), "ext%d  read-only", d->ext);
-        ui_field(row, 0, cols - 1, " [%s]%*s %-21s %-9s %s", d->tag, 7 - (int)strlen(d->tag), "", d->name, d->root, note);
+        ui_field(row, 0, cols - 1, " [%s]%*s %-21s %-9s %s", d->tag, 7 - (int)strlen(d->tag), "", d->name, d->root,
+                 note);
         ui_reset();
     }
 
@@ -877,7 +878,8 @@ static void show_credits(void)
     static const char *const pages[] = {
         "quatric & cmyksoda\n"
         "Ideas and testing: 1nicboy and Sowden.\n\n"
-        "GodModePS3 " GMW_VERSION " - a GodMode9-style file manager for the PS3, the PS3 port of GodModeWii and GodModeU.\n"
+        "GodModePS3 " GMW_VERSION
+        " - a GodMode9-style file manager for the PS3, the PS3 port of GodModeWii and GodModeU.\n"
         "Inspired by GodMode9 (d0k3), GodMode9i (DS-Homebrew), ftpii and WiiXplorer (Dimok, niuus).\n"
         "Built with PSL1GHT and ps3toolchain (ps3dev). GPL-3.0-or-later. See README.",
 
@@ -1034,8 +1036,9 @@ static bool on_game_disc(const char *path)
 
 static void game_disc_message(void)
 {
-    ui_message("", C_CYAN,
-               "The Game Disc could not be deleted. Please refer to the PS3's instruction manual for more information.");
+    ui_message(
+        "", C_CYAN,
+        "The Game Disc could not be deleted. Please refer to the PS3's instruction manual for more information.");
 }
 
 static void do_delete(void)
@@ -1426,7 +1429,8 @@ static void actions_menu(void)
     if (on_entry) vfs_join(ep, sizeof(ep), cwd, ents[e].name);
     bool pkg_here = false;
     for (int i = 0; i < nents && !pkg_here; i++)
-        if (nmarks ? marks[i] : (on_entry && i == e)) pkg_here = !ents[i].is_dir && arc_name_has_ext(ents[i].name, ".pkg");
+        if (nmarks ? marks[i] : (on_entry && i == e))
+            pkg_here = !ents[i].is_dir && arc_name_has_ext(ents[i].name, ".pkg");
     if (pkg_here) {
         items[n] = nmarks > 1 ? "Install the marked packages (PKG)" : "Install package (PKG)...";
         en[n] = !vfs_is_archive(cwd);
@@ -1677,8 +1681,8 @@ static void actions_menu(void)
                 snprintf(why, sizeof(why), "%s", e);
         }
         free_paths(tp, t);
-        snprintf(msg, sizeof(msg), "%d saved as NAME_photo.jpg%s%s", done,
-                 failed ? "\nFailed: " : "", failed ? why : "");
+        snprintf(msg, sizeof(msg), "%d saved as NAME_photo.jpg%s%s", done, failed ? "\nFailed: " : "",
+                 failed ? why : "");
         ui_message("CONVERT TO JPG", failed || !done ? C_YELLOW : C_GREEN,
                    done || failed ? msg : "Nothing here is an image the viewer can read.");
         load_dir(cwd, NULL);
@@ -1803,41 +1807,80 @@ static void format_menu(void)
         u64 size = vfs_usb_format_size(d);
         if (!size) continue;
         ui_fmt_size(sz, sizeof(sz), size);
-        snprintf(text[n], sizeof(text[n]), "%s: %s, %.40s", g_devs[d].name, sz, g_devs[d].note[0] ? g_devs[d].note : "unreadable");
+        snprintf(text[n], sizeof(text[n]), "%s: %s, %.40s", g_devs[d].name, sz,
+                 g_devs[d].note[0] ? g_devs[d].note : "unreadable");
         items[n] = text[n];
         devs[n++] = d;
     }
     if (!n) {
-        ui_message(FT, C_GREEN,
-                   "There is no USB drive that needs it. A drive the PS3 already reads is FAT32 and isn't offered here; only "
-                   "one in another format (exFAT, NTFS, ext, unreadable...) is.\n\nIf yours should be here, see START > "
-                   "Console > USB drives.");
+        ui_message(
+            FT, C_GREEN,
+            "There is no USB drive that needs it. A drive the PS3 already reads is FAT32 and isn't offered here; only "
+            "one in another format (exFAT, NTFS, ext, unreadable...) is.\n\nIf yours should be here, see START > "
+            "Console > USB drives.");
         return;
     }
     int r = ui_menu("FORMAT WHICH DRIVE?", items, NULL, n, 0);
     if (r < 0) return;
     int dev = devs[r];
-    snprintf(q, sizeof(q),
-             "%s\n\nFormat it as FAT32, as one partition?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every "
-             "file. Copy off what you want to keep first.",
-             text[r]);
+    snprintf(
+        q, sizeof(q),
+        "%s\n\nFormat it as FAT32, as one partition?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every "
+        "file. Copy off what you want to keep first.",
+        text[r]);
     if (!ui_confirm(FT, C_RED, q)) return;
     snprintf(q, sizeof(q), "Last chance: erase everything on %s and format it?", g_devs[dev].name);
     if (!ui_confirm(FT, C_RED, q)) return;
     ui_busy_begin("Formatting...");
     bool ok = vfs_usb_format(dev, "PS3 USB", format_progress, NULL);
     ui_busy_end();
-    ui_message(ok ? "FORMATTED" : FT, ok ? C_GREEN : C_RED,
-               ok ? "The drive is FAT32 now, and empty. Unplug it and plug it in again, so that the PS3 itself finds it."
-                  : "The drive couldn't be formatted: it can't be written, or is too small or too big for FAT32.");
+    ui_message(
+        ok ? "FORMATTED" : FT, ok ? C_GREEN : C_RED,
+        ok ? "The drive is FAT32 now, and empty. Unplug it and plug it in again, so that the PS3 itself finds it."
+           : "The drive couldn't be formatted: it can't be written, or is too small or too big for FAT32.");
 }
 
 static bool system_menu(void)
 {
     enum {
-        M_LOCK, M_REMOUNT, M_FTP, M_WIILOAD, M_MIIS, M_DRAW, M_IR, M_SFX, M_SAVER, M_SAVER_NOW, M_ALARM, M_CALC,
-        M_SAFEZONE, M_PADTEST, M_CLOCK, M_THEME, M_ABOUT, M_LAUNCH, M_XMB, M_RESTART, M_REBOOT, M_POWER, M_FAV,
-        M_POINTER, M_DISC, M_SAVES, M_PKGS, M_UMOUNT, M_BLIND, M_CONSOLE, M_TEMPS, M_USB, M_SCREENTEST, M_MEMTEST, M_LIGHT, M_FORMAT, M_QUICK, M_UPDATE,
+        M_LOCK,
+        M_REMOUNT,
+        M_FTP,
+        M_WIILOAD,
+        M_MIIS,
+        M_DRAW,
+        M_IR,
+        M_SFX,
+        M_SAVER,
+        M_SAVER_NOW,
+        M_ALARM,
+        M_CALC,
+        M_SAFEZONE,
+        M_PADTEST,
+        M_CLOCK,
+        M_THEME,
+        M_ABOUT,
+        M_LAUNCH,
+        M_XMB,
+        M_RESTART,
+        M_REBOOT,
+        M_POWER,
+        M_FAV,
+        M_POINTER,
+        M_DISC,
+        M_SAVES,
+        M_PKGS,
+        M_UMOUNT,
+        M_BLIND,
+        M_CONSOLE,
+        M_TEMPS,
+        M_USB,
+        M_SCREENTEST,
+        M_MEMTEST,
+        M_LIGHT,
+        M_FORMAT,
+        M_QUICK,
+        M_UPDATE,
     };
 
     /* HOME holds the file and network essentials and the groups; B goes back to HOME and HOME closes the menu
@@ -1964,8 +2007,7 @@ static bool system_menu(void)
             break;
         case M_POINTER:
             ptr_ir_set_enabled(!ptr_ir_enabled());
-            status(C_GREEN,
-                   ptr_ir_enabled() ? "Stick / motion pointer on." : "Stick / motion pointer off (saved).");
+            status(C_GREEN, ptr_ir_enabled() ? "Stick / motion pointer on." : "Stick / motion pointer off (saved).");
             return false;
         case M_LOCK:
             risk_lock();
@@ -2048,8 +2090,7 @@ static bool system_menu(void)
             k = ui_menu("SCREENSAVER", times, NULL, 6, k < 6 ? k : 0);
             if (k < 0) break;
             ui_saver_set_minutes(MIN[k]);
-            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved)."
-                                               : "Screensaver off (saved).");
+            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved)." : "Screensaver off (saved).");
             break;
         }
         case M_SAVER_NOW:
@@ -2172,9 +2213,10 @@ static void usb_report(void)
     static char m[2000];
     ui_splash("Asking about the USB ports...");
     vfs_usb_report(m, sizeof(m) - 260);
-    snprintf(m + strlen(m), sizeof(m) - strlen(m),
-             "\nThe PS3 itself reads FAT32 drives. A drive that isn't listed isn't seen by the console at all: try another "
-             "port, or a powered hub for a hard disk.");
+    snprintf(
+        m + strlen(m), sizeof(m) - strlen(m),
+        "\nThe PS3 itself reads FAT32 drives. A drive that isn't listed isn't seen by the console at all: try another "
+        "port, or a powered hub for a hard disk.");
     ui_message("USB DRIVES", C_CYAN, m);
 }
 

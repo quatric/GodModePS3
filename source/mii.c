@@ -430,8 +430,8 @@ static void draw(const char *title, int cursor, int top, int rows, bool full)
 /* Mounted, writable drives a Mii can go to. */
 static int pick_drive(void)
 {
-    static const int cand[] = {DEV_HDD0,   DEV_USB0, DEV_USB1, DEV_USB2,
-                               DEV_USB3, DEV_USB4, DEV_USB5, DEV_USB6, DEV_USB7};
+    static const int cand[] = {DEV_HDD0, DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3,
+                               DEV_USB4, DEV_USB5, DEV_USB6, DEV_USB7};
     const char *items[11];
     char labels[11][48];
     int devs[11], n = 0;

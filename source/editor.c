@@ -51,7 +51,8 @@
 static bool editable_here(const char *path)
 {
     if (vfs_is_readonly(path)) {
-        ui_message("READ-ONLY", C_YELLOW, "This file is read-only. Copy it to the hard disk or a USB drive to edit it.");
+        ui_message("READ-ONLY", C_YELLOW,
+                   "This file is read-only. Copy it to the hard disk or a USB drive to edit it.");
         return false;
     }
 #ifndef BTN_UP
@@ -138,9 +139,9 @@ static bool has_ci(const char *hay, const char *needle)
     return false;
 }
 
-/* Save data: a PS3 save's folder, a Wii data.bin export, or a save file of a known kind. Most games check their saves, so
- * a changed byte can make the game call the save corrupted. 0 not a save, 1 a save, 2 a data.bin (encrypted and signed,
- * so any change breaks it), 3 a PS3 save (PARAM.PFD holds a hash of its files). */
+/* Save data: a PS3 save's folder, a Wii data.bin export, or a save file of a known kind. Most games check their saves,
+ * so a changed byte can make the game call the save corrupted. 0 not a save, 1 a save, 2 a data.bin (encrypted and
+ * signed, so any change breaks it), 3 a PS3 save (PARAM.PFD holds a hash of its files). */
 static int save_kind(const char *path)
 {
     const char *base = vfs_basename(path);
@@ -165,9 +166,10 @@ static bool save_warning(const char *path)
     if (!k) return true;
     return ui_confirm(
         "SAVE DATA", C_YELLOW,
-        k == 3 ? "This is PS3 save data, mostly encrypted, with a hash of its files in PARAM.PFD. After a change the PS3 "
-                 "calls the save corrupted unless the save is signed again. Keep a copy of the folder before you save any "
-                 "change.\n\nOpen it in the hex editor anyway?"
+        k == 3
+            ? "This is PS3 save data, mostly encrypted, with a hash of its files in PARAM.PFD. After a change the PS3 "
+              "calls the save corrupted unless the save is signed again. Keep a copy of the folder before you save any "
+              "change.\n\nOpen it in the hex editor anyway?"
         : k == 2
             ? "This is a data.bin save export. It is encrypted and signed with the console's keys, so changing any byte "
               "here makes Data Management refuse to copy it back.\n\nOpen it in the hex editor anyway?"

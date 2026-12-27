@@ -135,7 +135,8 @@ static u32 host_ip(void)
 {
     u32 ip = 0;
     union net_ctl_info info;
-    if (netCtlGetInfo(NET_CTL_INFO_IP_ADDRESS, &info) != 0 || !inet_aton(info.ip_address, (struct in_addr *)&ip)) return 0;
+    if (netCtlGetInfo(NET_CTL_INFO_IP_ADDRESS, &info) != 0 || !inet_aton(info.ip_address, (struct in_addr *)&ip))
+        return 0;
     return ip;
 }
 
@@ -471,9 +472,8 @@ static int fill_list(sess_t *s)
         if (s->op == OP_NLST)
             n = snprintf(dst, 400, "%s\r\n", e->name);
         else if (s->op == OP_MLSD)
-            n = snprintf(dst, 400, "type=%s;size=%llu;modify=%s;perm=%s; %s\r\n",
-                         e->is_dir ? "dir" : "file", (unsigned long long)e->size,
-                         (strftime(when, sizeof(when), "%Y%m%d%H%M%S", &tm), when),
+            n = snprintf(dst, 400, "type=%s;size=%llu;modify=%s;perm=%s; %s\r\n", e->is_dir ? "dir" : "file",
+                         (unsigned long long)e->size, (strftime(when, sizeof(when), "%Y%m%d%H%M%S", &tm), when),
                          e->is_dir ? (s->ro_list ? "el" : "cdeflmp") : (s->ro_list ? "r" : "radfw"), e->name);
         else {
             strftime(when, sizeof(when), time(NULL) - t < 180 * 86400 ? "%b %d %H:%M" : "%b %d  %Y", &tm);

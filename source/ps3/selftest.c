@@ -35,9 +35,10 @@ static void run(void *arg)
     static const struct {
         const char *name;
         uint32_t bit;
-    } B[] = {{"A", WPAD_BUTTON_A},       {"B", WPAD_BUTTON_B},       {"1", WPAD_BUTTON_1},     {"2", WPAD_BUTTON_2},
-             {"+", WPAD_BUTTON_PLUS},    {"-", WPAD_BUTTON_MINUS},   {"HOME", WPAD_BUTTON_HOME}, {"UP", WPAD_BUTTON_UP},
-             {"DOWN", WPAD_BUTTON_DOWN}, {"LEFT", WPAD_BUTTON_LEFT}, {"RIGHT", WPAD_BUTTON_RIGHT}};
+    } B[] = {{"A", WPAD_BUTTON_A},       {"B", WPAD_BUTTON_B},        {"1", WPAD_BUTTON_1},
+             {"2", WPAD_BUTTON_2},       {"+", WPAD_BUTTON_PLUS},     {"-", WPAD_BUTTON_MINUS},
+             {"HOME", WPAD_BUTTON_HOME}, {"UP", WPAD_BUTTON_UP},      {"DOWN", WPAD_BUTTON_DOWN},
+             {"LEFT", WPAD_BUTTON_LEFT}, {"RIGHT", WPAD_BUTTON_RIGHT}};
     char line[128];
     (void)arg;
     FILE *f = fopen(DIR_ "/selftest.txt", "r");

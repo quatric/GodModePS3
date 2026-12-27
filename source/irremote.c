@@ -32,11 +32,11 @@
 #include "vfs.h"
 
 #define HOLD_TO_LEAVE_MS 1000 /* when HOME sends a code, holding it this long leaves instead */
-#define PRESETS_FILE APP_DIR "/ir_presets.txt"
-#define MAX_PRESETS  32
-#define MAX_BINDS    64
-#define KEYS         64  /* kind * 8 + port */
-#define REPEAT_MS    450 /* a held button repeats its code after this */
+#define PRESETS_FILE     APP_DIR "/ir_presets.txt"
+#define MAX_PRESETS      32
+#define MAX_BINDS        64
+#define KEYS             64  /* kind * 8 + port */
+#define REPEAT_MS        450 /* a held button repeats its code after this */
 
 typedef struct {
     u8 kind;  /* input_device_kind */
@@ -75,10 +75,13 @@ typedef struct {
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const btn pad_btns[] = {
-    {PS3_BUTTON_CROSS, "Cross"}, {PS3_BUTTON_CIRCLE, "Circle"}, {PS3_BUTTON_SQUARE, "Square"},
-    {PS3_BUTTON_TRIANGLE, "Triangle"}, {PS3_BUTTON_L1, "L1"}, {PS3_BUTTON_R1, "R1"}, {PS3_BUTTON_L2, "L2"},
-    {PS3_BUTTON_R2, "R2"}, {PS3_BUTTON_L3, "L3"}, {PS3_BUTTON_R3, "R3"}, {PS3_BUTTON_UP, "Up"},
-    {PS3_BUTTON_DOWN, "Down"}, {PS3_BUTTON_LEFT, "Left"}, {PS3_BUTTON_RIGHT, "Right"},
+    {PS3_BUTTON_CROSS, "Cross"},   {PS3_BUTTON_CIRCLE, "Circle"},
+    {PS3_BUTTON_SQUARE, "Square"}, {PS3_BUTTON_TRIANGLE, "Triangle"},
+    {PS3_BUTTON_L1, "L1"},         {PS3_BUTTON_R1, "R1"},
+    {PS3_BUTTON_L2, "L2"},         {PS3_BUTTON_R2, "R2"},
+    {PS3_BUTTON_L3, "L3"},         {PS3_BUTTON_R3, "R3"},
+    {PS3_BUTTON_UP, "Up"},         {PS3_BUTTON_DOWN, "Down"},
+    {PS3_BUTTON_LEFT, "Left"},     {PS3_BUTTON_RIGHT, "Right"},
     {PS3_BUTTON_SELECT, "SELECT"}, {PS3_BUTTON_START, "START"},
 };
 
@@ -463,7 +466,12 @@ static void send(const ir_remote *r, const char *name, bool repeat, char *status
     }
     sfx_cancel(); /* nothing else plays while the code goes out */
     int ret = repeat ? IR_SendRepeat(s) : IR_Send(s);
-    if (!repeat) snprintf(status, size, ret == IR_ERR_NO_BLASTER ? "%s: set the network blaster first" : ret ? "Could not send %s" : "Sent %s", name);
+    if (!repeat)
+        snprintf(status, size,
+                 ret == IR_ERR_NO_BLASTER ? "%s: set the network blaster first"
+                 : ret                    ? "Could not send %s"
+                                          : "Sent %s",
+                 name);
 }
 
 /* `pulses` short buzzes on device `dev`, for knowing without looking. */

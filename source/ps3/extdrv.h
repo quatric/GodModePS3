@@ -18,6 +18,7 @@ bool extdrv_is_path(const char *real);
 bool extdrv_space(int slot, uint64_t *total, uint64_t *free_bytes);
 bool extdrv_format(stor *drive, const char *label, void (*progress)(uint64_t written, void *), void *ctx);
 
-/* Takes over the C library's file calls for these paths; the rest goes to the ones there were. sys_paths_init() does it. */
+/* Takes over the C library's file calls for these paths; the rest goes to the ones there were. sys_paths_init() does
+ * it. */
 void extdrv_hook(void);
 #endif

@@ -85,16 +85,18 @@ bool ps3iso_mount(const char *path)
     static u32 list[PARTS] __attribute__((aligned(8)));
     if (!have_cobra()) return false;
     if (!vfs_system_sees(path)) {
-        ui_message("DISC IMAGE", C_YELLOW,
-                   "Cobra mounts images from the hard disk or a FAT32 drive; it can't read this one. Copy the image there "
-                   "first, or open it here to copy files out of it.");
+        ui_message(
+            "DISC IMAGE", C_YELLOW,
+            "Cobra mounts images from the hard disk or a FAT32 drive; it can't read this one. Copy the image there "
+            "first, or open it here to copy files out of it.");
         return false;
     }
     int kind = kind_of(path), n = 0;
     if (kind == K_NONE) {
-        ui_message("DISC IMAGE", C_YELLOW,
-                   "This isn't a PS3, PlayStation, DVD or Blu-ray image that Cobra can mount. (PlayStation 2 images are "
-                   "started from the XMB as PS2 Classics.)");
+        ui_message(
+            "DISC IMAGE", C_YELLOW,
+            "This isn't a PS3, PlayStation, DVD or Blu-ray image that Cobra can mount. (PlayStation 2 images are "
+            "started from the XMB as PS2 Classics.)");
         return false;
     }
     char p[VFS_PATH_MAX + 8];
@@ -117,7 +119,11 @@ bool ps3iso_mount(const char *path)
     eject();
     sc1(8, C_UMOUNT);
     s64 r = kind == K_PSX ? sc4(8, C_PSX, list[0], 1, SCP(&cd))
-                          : sc3(8, kind == K_PS3 ? C_PS3 : kind == K_BD ? C_BD : C_DVD, (u64)n, SCP(list));
+                          : sc3(8,
+                                kind == K_PS3  ? C_PS3
+                                : kind == K_BD ? C_BD
+                                               : C_DVD,
+                                (u64)n, SCP(list));
     insert();
     if (r != 0) {
         snprintf(p, sizeof(p), "Cobra refused the image (error 0x%08x).", (unsigned)r);
@@ -125,7 +131,8 @@ bool ps3iso_mount(const char *path)
         return false;
     }
     sleep(2); /* the system mounts it as it would a disc that was just put in */
-    ui_message("DISC IMAGE", C_GREEN,
-               "Mounted: the PS3 sees it as the disc in the drive. Start it from the XMB, or browse it as disc:/ here.");
+    ui_message(
+        "DISC IMAGE", C_GREEN,
+        "Mounted: the PS3 sees it as the disc in the drive. Start it from the XMB, or browse it as disc:/ here.");
     return true;
 }

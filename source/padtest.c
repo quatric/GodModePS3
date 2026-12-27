@@ -14,10 +14,13 @@ void padtest_run(void)
         u32 bit;
         const char *name;
     } B[] = {
-        {PS3_BUTTON_CROSS, "Cross"}, {PS3_BUTTON_CIRCLE, "Circle"}, {PS3_BUTTON_SQUARE, "Square"},
-        {PS3_BUTTON_TRIANGLE, "Triangle"}, {PS3_BUTTON_L1, "L1"}, {PS3_BUTTON_R1, "R1"}, {PS3_BUTTON_L2, "L2"},
-        {PS3_BUTTON_R2, "R2"}, {PS3_BUTTON_L3, "L3"}, {PS3_BUTTON_R3, "R3"}, {PS3_BUTTON_UP, "Up"},
-        {PS3_BUTTON_DOWN, "Down"}, {PS3_BUTTON_LEFT, "Left"}, {PS3_BUTTON_RIGHT, "Right"},
+        {PS3_BUTTON_CROSS, "Cross"},   {PS3_BUTTON_CIRCLE, "Circle"},
+        {PS3_BUTTON_SQUARE, "Square"}, {PS3_BUTTON_TRIANGLE, "Triangle"},
+        {PS3_BUTTON_L1, "L1"},         {PS3_BUTTON_R1, "R1"},
+        {PS3_BUTTON_L2, "L2"},         {PS3_BUTTON_R2, "R2"},
+        {PS3_BUTTON_L3, "L3"},         {PS3_BUTTON_R3, "R3"},
+        {PS3_BUTTON_UP, "Up"},         {PS3_BUTTON_DOWN, "Down"},
+        {PS3_BUTTON_LEFT, "Left"},     {PS3_BUTTON_RIGHT, "Right"},
         {PS3_BUTTON_SELECT, "SELECT"}, {PS3_BUTTON_START, "START"},
     };
     int cols = ui_cols(), rows = ui_rows(), held = 0;
@@ -45,8 +48,8 @@ void padtest_run(void)
             ui_color(C_GREEN, true);
             ui_field(r + 1, 4, cols - 6, "%s", line);
             ui_color(C_WHITE, false);
-            ui_field(r + 2, 4, cols - 6, "Left stick %+.2f %+.2f   Right stick %+.2f %+.2f   L2 %.2f   R2 %.2f", d.lx, d.ly,
-                     d.rx, d.ry, d.lt, d.rt);
+            ui_field(r + 2, 4, cols - 6, "Left stick %+.2f %+.2f   Right stick %+.2f %+.2f   L2 %.2f   R2 %.2f", d.lx,
+                     d.ly, d.rx, d.ry, d.lt, d.rt);
             if (d.has_sensors)
                 ui_field(r + 3, 4, cols - 6, "Motion %+.2f %+.2f %+.2f g   turn %+.2f", d.ax, d.ay, d.az, d.gyro);
         }

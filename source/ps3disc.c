@@ -16,8 +16,8 @@
 #include "sha1.h"
 #include "vfs.h"
 
-#define T      "DUMP DISC"
-#define CHUNK  (1024 * 1024)
+#define T        "DUMP DISC"
+#define CHUNK    (1024 * 1024)
 #define FAT_PART 0xFFFF0000ULL /* under 4 GiB, whole sectors */
 
 typedef struct {
@@ -58,8 +58,8 @@ static const preset *quick; /* the quick action that is running */
 static int pick_drive(u64 need)
 {
     if (quick && quick->target) {
-        for (int i = quick->target == 1 ? DEV_HDD0 : DEV_USB0; i < (quick->target == 1 ? DEV_HDD0 + 1 : DEV_USB0 + USB_SLOTS);
-             i++) {
+        for (int i = quick->target == 1 ? DEV_HDD0 : DEV_USB0;
+             i < (quick->target == 1 ? DEV_HDD0 + 1 : DEV_USB0 + USB_SLOTS); i++) {
             if (!g_devs[i].mounted || g_devs[i].readonly) continue;
             vfs_update_space(i);
             if (!g_devs[i].space_known || g_devs[i].free >= need) return i;
@@ -133,9 +133,9 @@ static void dump_image(const disc_info *d)
     }
     if (d->ps3 && !quick &&
         !ui_confirm(T, C_YELLOW,
-                              "A PS3 game disc's sectors are encrypted with the disc's own key, so this image may need "
-                              "that key before anything can use it. To play or keep the game, copy its files instead.\n\n"
-                              "Make the sector image anyway?"))
+                    "A PS3 game disc's sectors are encrypted with the disc's own key, so this image may need "
+                    "that key before anything can use it. To play or keep the game, copy its files instead.\n\n"
+                    "Make the sector image anyway?"))
         return;
     int dev = pick_drive(size);
     if (dev < 0) return;
@@ -191,8 +191,9 @@ static void dump_image(const disc_info *d)
         }
         if (bad && quick && quick->strict) {
             ok = false;
-            snprintf(err, sizeof(err), "Stopped at a sector that can't be read, as this quick action asks. The unfinished "
-                                       "image was deleted.");
+            snprintf(err, sizeof(err),
+                     "Stopped at a sector that can't be read, as this quick action asks. The unfinished "
+                     "image was deleted.");
             break;
         }
         mbedtls_md5_update(&md, buf, n);
@@ -211,7 +212,9 @@ static void dump_image(const disc_info *d)
             vfs_remove(out, false);
         }
         ui_message(T, stopped ? C_YELLOW : C_RED,
-                   stopped ? "Stopped. The unfinished image was deleted." : err[0] ? err : "The image couldn't be saved.");
+                   stopped  ? "Stopped. The unfinished image was deleted."
+                   : err[0] ? err
+                            : "The image couldn't be saved.");
         return;
     }
     u8 h[16];
@@ -225,8 +228,8 @@ static void dump_image(const disc_info *d)
         vfs_write(&f, msg, (u32)n);
         vfs_close(&f);
     }
-    snprintf(msg, sizeof(msg), "Saved as %s%s\n\nMD5 %s\nUnreadable sectors: %llu%s", base, split ? ".0, .1 ..." : "", hex,
-             (unsigned long long)bad, bad ? " (filled with zeros: clean the disc and try again)" : "");
+    snprintf(msg, sizeof(msg), "Saved as %s%s\n\nMD5 %s\nUnreadable sectors: %llu%s", base, split ? ".0, .1 ..." : "",
+             hex, (unsigned long long)bad, bad ? " (filled with zeros: clean the disc and try again)" : "");
     ui_message("DUMPED", bad ? C_YELLOW : C_GREEN, msg);
     if (bad) return;
     u8 s[20];
@@ -251,7 +254,8 @@ void ps3disc_menu(void)
     char title[100];
     identify(&d);
     snprintf(title, sizeof(title), "%s: %.60s", d.ps3 ? "PS3 DISC" : "DISC", d.title);
-    const char *items[] = {"Copy its files (GAMES folder: playable with backup managers)", "Sector image (.iso) with its MD5"};
+    const char *items[] = {"Copy its files (GAMES folder: playable with backup managers)",
+                           "Sector image (.iso) with its MD5"};
     bool en[] = {g_devs[DEV_DISC].mounted, true};
     int r = ui_menu(title, items, en, 2, 0);
     if (r == 0 && en[0]) dump_files(&d);
@@ -260,9 +264,9 @@ void ps3disc_menu(void)
 
 /* ---------------------------------------------------------------- quick actions, after GodModeWii's */
 
-#define QT     "QUICK ACTIONS"
-#define QFILE  GMW_REAL "/quick_actions.txt"
-#define MAXQ   10
+#define QT    "QUICK ACTIONS"
+#define QFILE GMW_REAL "/quick_actions.txt"
+#define MAXQ  10
 
 static preset qa[MAXQ];
 static int nqa = -1; /* -1: not read yet */

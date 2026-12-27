@@ -31,8 +31,11 @@ static size_t make_sfo(uint8_t *d)
     static const struct {
         const char *name;
         int type, len, cap;
-    } E[] = {{"ACCOUNT_ID", SFO_BIN, 16, 16}, {"ATTRIBUTE", SFO_INT, 4, 4},      {"PARAMS", SFO_BIN, 1024, 1024},
-             {"SUB_TITLE", SFO_TEXT, 6, 128}, {"TITLE", SFO_TEXT, 10, 128}};
+    } E[] = {{"ACCOUNT_ID", SFO_BIN, 16, 16},
+             {"ATTRIBUTE", SFO_INT, 4, 4},
+             {"PARAMS", SFO_BIN, 1024, 1024},
+             {"SUB_TITLE", SFO_TEXT, 6, 128},
+             {"TITLE", SFO_TEXT, 10, 128}};
     size_t k = 0x14 + 5 * 16, v = k + 64, o = 0;
     memset(d, 0, 4096);
     memcpy(d, "\0PSF\1\1", 6);
@@ -132,7 +135,10 @@ static void test_bunzip(void)
     uint8_t *a = malloc(n), *b = malloc(n), *c = malloc(n * 2);
     for (int k = 0; k < kinds; k++) {
         for (size_t i = 0; i < n; i++)
-            a[i] = k == 0 ? 'x' : k == 1 ? (uint8_t)rand() : k == 2 ? (uint8_t)(i / 700) : (uint8_t)("the quick brown "[rand() % 16]);
+            a[i] = k == 0   ? 'x'
+                   : k == 1 ? (uint8_t)rand()
+                   : k == 2 ? (uint8_t)(i / 700)
+                            : (uint8_t)("the quick brown "[rand() % 16]);
         FILE *f = fopen("/dev/null", "r");
         char in[300], cmd[700];
         fclose(f);
@@ -150,7 +156,7 @@ static void test_bunzip(void)
         CHECK(bunzip(b, &out, c, cn) && out == n && !memcmp(a, b, n));
         out = n - 1;
         CHECK(!bunzip(b, &out, c, cn)); /* no room */
-        for (int r = 0; r < 30; r++) { /* damage is found, never followed out of bounds */
+        for (int r = 0; r < 30; r++) {  /* damage is found, never followed out of bounds */
             uint8_t *d = malloc(cn);
             memcpy(d, c, cn);
             d[4 + (size_t)rand() % (cn - 4)] ^= (uint8_t)(1 << rand() % 7);
@@ -233,9 +239,11 @@ static void test_redump(void)
     int games = 0;
     CHECK(redump_lookup(xml, 2048, "00112233445566778899AABBCCDDEEFF00112233", name, sizeof(name), &games) == 1);
     CHECK(!strcmp(name, "First & Second (USA)") && games == 2);
-    CHECK(redump_lookup(xml, 25025314816ULL, "abcdefabcdefabcdefabcdefabcdefabcdefabcd", name, sizeof(name), &games) == 1);
+    CHECK(redump_lookup(xml, 25025314816ULL, "abcdefabcdefabcdefabcdefabcdefabcdefabcd", name, sizeof(name), &games) ==
+          1);
     CHECK(!strcmp(name, "Two files"));
-    CHECK(redump_lookup(xml, 2049, "00112233445566778899aabbccddeeff00112233", name, sizeof(name), &games) == 0 && games == 2);
+    CHECK(redump_lookup(xml, 2049, "00112233445566778899aabbccddeeff00112233", name, sizeof(name), &games) == 0 &&
+          games == 2);
     CHECK(redump_lookup("<html>busy</html>", 1, "00", name, sizeof(name), &games) == -1);
     CHECK(redump_lookup("<datafile><game name=\"cut", 1, "00", name, sizeof(name), &games) == 0);
 }

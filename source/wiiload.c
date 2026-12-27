@@ -108,9 +108,9 @@ static void draw(u32 ip, int dev, bool full, const char *busy, u64 done, u64 tot
              (ip >> 8) & 255, ip & 255);
     ui_color(C_YELLOW, true);
     ui_field(6, 1, cols - 2, "Drive   :  %s",
-             dev < 0         ? "no drive to put it on!"
+             dev < 0           ? "no drive to put it on!"
              : dev == DEV_HDD0 ? "hard disk"
-                             : g_devs[dev].tag);
+                               : g_devs[dev].tag);
     ui_color(C_WHITE, false);
     ui_field(7, 1, cols - 2, "Programs:  .zip / .7z / .rar go into game/, .pkg into packages/, .self starts");
     ui_color(C_CYAN, true);
@@ -414,7 +414,10 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
     }
 
     /* a program on its own (what ps3load sends): offered to start from where it is */
-    if (headn >= 4 && (!memcmp(head, "SCE\0", 4) || !memcmp(head, "\x7F" "ELF", 4))) {
+    if (headn >= 4 && (!memcmp(head, "SCE\0", 4) || !memcmp(head,
+                                                            "\x7F"
+                                                            "ELF",
+                                                            4))) {
         wl_log("Kept as GodModePS3/wiiload/%s", name);
         if (!ui_confirm("PROGRAM RECEIVED", C_CYAN, "Start it now? GodModePS3 closes first.")) return false;
         snprintf(launch, launchsz, "%s", path);

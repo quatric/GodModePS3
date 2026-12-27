@@ -419,14 +419,18 @@ static void hint_keys(char *buf, size_t cap, int width)
                 k = key_of(in + i, e - i);
             }
             /* "Hold B to stop", "press A on ..." */
-            if (k < 0 && i >= 5 && (!strncasecmp(in + i - 5, "hold ", 5) || (i >= 6 && !strncasecmp(in + i - 6, "press ", 6)))) {
+            if (k < 0 && i >= 5 &&
+                (!strncasecmp(in + i - 5, "hold ", 5) || (i >= 6 && !strncasecmp(in + i - 6, "press ", 6)))) {
                 for (e = i; in[e] && !strchr(" :.,)", in[e]);)
                     e++;
                 k = key_of(in + i, e - i);
             }
             /* two keys in one hint */
             if (start && (!strncmp(in + i, "+/- ", 4) || !strncmp(in + i, "1+2 ", 4))) {
-                o += snprintf(out + o, sizeof(out) - o, "%s", in[i] == '+' ? "R1/L1" : full ? "Square+Triangle" : "Sq+Tri");
+                o += snprintf(out + o, sizeof(out) - o, "%s",
+                              in[i] == '+' ? "R1/L1"
+                              : full       ? "Square+Triangle"
+                                           : "Sq+Tri");
                 i += 3;
                 continue;
             }
@@ -1184,8 +1188,8 @@ static const char *const TIPS[] = {
     "If something looks wrong on your TV, tell us on GitHub and say what kind of TV it is.",
 };
 
-/* The tip on the splash. A progress screen redraws often, so the tip holds still for 8 seconds; Square and Triangle page
- * through them by hand while a load updates the splash. */
+/* The tip on the splash. A progress screen redraws often, so the tip holds still for 8 seconds; Square and Triangle
+ * page through them by hand while a load updates the splash. */
 #define N_TIPS (sizeof(TIPS) / sizeof(TIPS[0]))
 static unsigned tip; /* 1-based, 0 before the first splash */
 static u64 tip_at;
@@ -1734,7 +1738,8 @@ static void saver_draw_frame(void)
     time_t t = time(NULL);
     struct tm tmv;
     char clock[24] = "";
-    if (t >= 1000000000 && localtime_r(&t, &tmv)) strftime(clock, sizeof(clock), ui_clock_24h() ? "%H:%M" : "%I:%M %p", &tmv);
+    if (t >= 1000000000 && localtime_r(&t, &tmv))
+        strftime(clock, sizeof(clock), ui_clock_24h() ? "%H:%M" : "%I:%M %p", &tmv);
     /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
     u8 *fb = screen_xfb();
     ui_bg(C_BLACK);

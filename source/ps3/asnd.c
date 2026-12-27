@@ -14,7 +14,7 @@
 #include "system.h"
 #include "asndlib.h"
 
-#define RATE  48000
+#define RATE   48000
 #define BLOCKS 8 /* in the port's ring */
 #define AHEAD  4 /* blocks kept ready after the one playing */
 #define CHUNK  AUDIO_BLOCK_SAMPLES

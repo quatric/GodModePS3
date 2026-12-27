@@ -5,8 +5,6 @@
 #ifdef SELFTEST
 void selftest_begin(void);
 #else
-static inline void selftest_begin(void)
-{
-}
+static inline void selftest_begin(void) {}
 #endif
 #endif

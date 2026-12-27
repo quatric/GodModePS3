@@ -35,7 +35,8 @@ bool launch_program(const char *path)
         return false;
     }
     if (!vfs_system_sees(path)) {
-        ui_message("LAUNCH", C_YELLOW, "The PS3 can only start programs from the hard disk or a FAT32 drive. Copy it there first.");
+        ui_message("LAUNCH", C_YELLOW,
+                   "The PS3 can only start programs from the hard disk or a FAT32 drive. Copy it there first.");
         return false;
     }
     snprintf(target, sizeof(target), "%s", real);
@@ -46,7 +47,7 @@ int launch_menu(void)
 {
     game *g = calloc(GAMES_MAX, sizeof(game));
     const char **items = calloc(GAMES_MAX, sizeof(char *));
-    char(*labels)[112] = calloc(GAMES_MAX, sizeof(*labels));
+    char (*labels)[112] = calloc(GAMES_MAX, sizeof(*labels));
     int n = 0, ret = LAUNCH_BACK;
     DIR *d = g && items && labels ? opendir(GAMES) : NULL;
     if (d) {

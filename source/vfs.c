@@ -281,8 +281,8 @@ static int usb_slot(int k, const int *before)
 }
 
 /* The system mounts FAT32 drives. One it left alone is used through its raw sectors, where the firmware allows that:
- * exFAT and FAT32 on GPT to read and write, NTFS to read (extdrv.c), and what the archive readers know (ext, HFS+, APFS,
- * XFS, ZFS, WBFS) to read. */
+ * exFAT and FAT32 on GPT to read and write, NTFS to read (extdrv.c), and what the archive readers know (ext, HFS+,
+ * APFS, XFS, ZFS, WBFS) to read. */
 static void mount_usb(void)
 {
     static bool ran;
@@ -295,8 +295,8 @@ static void mount_usb(void)
         usb_num[s] = -1;
     }
     ran = true;
-    /* A drive that has just been plugged in is there for a moment before the system mounts it. Going to its sectors then
-     * would leave two of us writing to it, so a new one gets some seconds to be mounted. */
+    /* A drive that has just been plugged in is there for a moment before the system mounts it. Going to its sectors
+     * then would leave two of us writing to it, so a new one gets some seconds to be mounted. */
     for (int wait = 0; wait < 50; wait++) {
         u32 fresh = usb_seen >> 8 & ~usb_seen & 0xFF;
         for (int s = 0; s < USB_SLOTS; s++)
@@ -409,7 +409,8 @@ void vfs_usb_report(char *out, size_t n)
         snprintf(real, sizeof(real), "/dev_usb%03d", k);
         s32 fs = sysLv2FsStat(real, &st), dev = stor_probe(STOR_USB(k), &sect, &count);
         if (fs != 0 && dev != 0) {
-            if (!absent++) snprintf(out + l, n - l, "Ports without a drive answer %08x / %08x.\n", (unsigned)fs, (unsigned)dev);
+            if (!absent++)
+                snprintf(out + l, n - l, "Ports without a drive answer %08x / %08x.\n", (unsigned)fs, (unsigned)dev);
             l = strlen(out);
             continue;
         }
@@ -436,8 +437,8 @@ void vfs_usb_report(char *out, size_t n)
         l = strlen(out);
         if (fs != 0) snprintf(out + l, n - l, " (%08x)", (unsigned)fs), l = strlen(out);
         if (dev == 0)
-            snprintf(out + l, n - l, ", %llu MB, %u-byte sectors%s\n",
-                     (unsigned long long)(count * sect / 1000000), (unsigned)sect, what);
+            snprintf(out + l, n - l, ", %llu MB, %u-byte sectors%s\n", (unsigned long long)(count * sect / 1000000),
+                     (unsigned)sect, what);
         else
             snprintf(out + l, n - l, ", raw access refused (%08x)\n", (unsigned)dev);
         l = strlen(out);
@@ -458,8 +459,10 @@ static void mount_disc(void)
 static void mount_system(void)
 {
     vfs_dev *d = &g_devs[DEV_FLASH];
-    if (!mount_at(DEV_FLASH, "/dev_flash")) snprintf(d->note, sizeof(d->note), "not accessible");
-    else snprintf(d->note, sizeof(d->note), "read-only");
+    if (!mount_at(DEV_FLASH, "/dev_flash"))
+        snprintf(d->note, sizeof(d->note), "not accessible");
+    else
+        snprintf(d->note, sizeof(d->note), "read-only");
     d->readonly = true;
     mount_at(DEV_FLASH2, "/dev_flash2");
     mount_at(DEV_FLASH3, "/dev_flash3");
