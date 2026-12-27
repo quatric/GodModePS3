@@ -1,0 +1,14 @@
+# Paths (directories or files) that the formatters must leave alone.
+# Third-party, generated and Objective-C code is kept byte-for-byte.
+
+# third-party and upstream code
+libextfs
+libpmsoft
+libwebp
+source/ajpg
+source/drlibs
+source/mobiclip
+source/tsf
+source/unarr
+source/unarr/lzmasdk
+source/zstd
