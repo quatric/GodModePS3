@@ -1012,7 +1012,8 @@ static bool blaster_apply(void)
     char *colon = strchr(host, ':');
     if (colon) {
         *colon = '\0';
-        port = atoi(colon + 1);
+        int p = atoi(colon + 1);
+        port = (p > 0 && p <= 65535) ? p : 4998;
     }
     IR_SetBlaster(host, port, module, connector);
     return true;
