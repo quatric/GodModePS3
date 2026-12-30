@@ -178,9 +178,14 @@ void redump_check_file(const char *path)
         return;
     }
     u8 *buf = memalign(128, CHUNK), h[20];
+    if (!buf) {
+        vfs_close(&f);
+        ui_message(T, C_RED, "Out of memory.");
+        return;
+    }
     u64 at = 0;
     sha1_t c;
-    bool ok = buf != NULL;
+    bool ok = true;
     sha1_init(&c);
     ui_busy_begin("Working out the SHA-1 (hold B to stop)...");
     while (ok && at < f.size) {

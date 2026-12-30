@@ -450,7 +450,7 @@ static const ir_signal *find_signal(const ir_remote *r, const char *label)
         if (!strcmp(r->signals[i].name, label)) return &r->signals[i];
     const char *p = strrchr(label, '(');
     int k = p && p > label && p[-1] == ' ' ? atoi(p + 1) : 0;
-    size_t len = p ? (size_t)(p - 1 - label) : 0;
+    size_t len = p && p > label ? (size_t)(p - 1 - label) : 0;
     for (size_t i = 0; k >= 2 && i < r->count; i++)
         if (strlen(r->signals[i].name) == len && !strncmp(r->signals[i].name, label, len) && --k == 0)
             return &r->signals[i];
@@ -768,7 +768,7 @@ static void run_remote(void)
 
 /* ---------------------------------------------------------------- editing */
 
-static char (*sort_names)[40];
+static char (*sort_names)[48];
 static int by_signal_name(const void *a, const void *b)
 {
     int x = *(const int *)a, y = *(const int *)b, c = strcasecmp(sort_names[x], sort_names[y]);
@@ -784,7 +784,7 @@ static void edit_buttons(preset *p)
         return;
     }
     /* its buttons by name, A to Z; a name the remote has twice is "Name (2)" */
-    char (*names)[40] = malloc(r.count * sizeof *names);
+    char (*names)[48] = malloc(r.count * sizeof *names);
     int *order = malloc(r.count * sizeof *order);
     char (*labels)[112] = malloc(r.count * sizeof *labels);
     const char **items = malloc((r.count + 1) * sizeof *items);

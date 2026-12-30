@@ -83,7 +83,7 @@ static int saves_in(const char *dir, save *out)
         char p[VFS_PATH_MAX], real[VFS_PATH_MAX];
         sfo_file s;
         if (!e[i].is_dir || strlen(e[i].name) >= sizeof(out->name)) continue;
-        snprintf(p, sizeof(p), "%s/%s/PARAM.SFO", dir, e[i].name);
+        if (snprintf(p, sizeof(p), "%s/%s/PARAM.SFO", dir, e[i].name) >= (int)sizeof(p)) continue;
         if (!vfs_os_path(p, real, sizeof(real)) || !sfo_load(&s, real)) continue;
         save *v = &out[k++];
         memset(v, 0, sizeof(*v));
@@ -217,7 +217,7 @@ static void one_save(const place *from, const save *s)
             n = users(to);
             if (n && (k = pick("COPY TO", to, n)) >= 0) {
                 if (from->id != to[k].id && !copy_saves(from, s, 1, &to[k])) break;
-                snprintf(to_dir, sizeof(to_dir), "%s/%s", to[k].dir, s->name);
+                if (snprintf(to_dir, sizeof(to_dir), "%s/%s", to[k].dir, s->name) >= (int)sizeof(to_dir)) break;
                 sign(to_dir, &to[k], false);
             }
             break;
