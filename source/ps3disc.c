@@ -208,8 +208,8 @@ static void dump_image(const disc_info *d)
     free(buf);
     if (!ok) { /* half an image is no use: take it away again */
         for (int i = part; i >= 0; i--) {
-            snprintf(out, sizeof(out), split ? "%s.%d" : "%s", base, i);
-            vfs_remove(out, false);
+            int len = split ? snprintf(out, sizeof(out), "%s.%d", base, i) : snprintf(out, sizeof(out), "%s", base);
+            if (len > 0 && (size_t)len < sizeof(out)) vfs_remove(out, false);
         }
         ui_message(T, stopped ? C_YELLOW : C_RED,
                    stopped  ? "Stopped. The unfinished image was deleted."
