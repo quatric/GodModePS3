@@ -44,9 +44,10 @@ static int pfd_build_file_path(pfd_context_t *ctx, const char *file_name, char *
 {
     if (!ctx) return -1;
 
-    if (!file_name || !file_path) return -1;
+    if (!file_name || !file_path || !max_length) return -1;
 
-    snprintf(file_path, max_length, "%s%s", ctx->directory_path, file_name);
+    int w = snprintf(file_path, (size_t)max_length, "%s%s", ctx->directory_path, file_name);
+    if (w < 0 || (u64)w >= max_length) return -1;
 
     return 0;
 }
@@ -716,7 +717,8 @@ int pfd_validate(pfd_context_t *ctx, u32 type)
                     : PFD_VALIDATE_FAILURE_HASH;
             info.entry.index = hash_table_entry_index;
             info.entry.is_occupied = 1;
-            strncpy(info.entry.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE);
+            strncpy(info.entry.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE - 1);
+            info.entry.file_name[PFD_ENTRY_NAME_SIZE - 1] = '\0';
 
             if (ctx->validate_callback) (*ctx->validate_callback)(ctx->user, PFD_VALIDATE_TYPE_ENTRY, &info);
         }
@@ -737,7 +739,8 @@ int pfd_validate(pfd_context_t *ctx, u32 type)
                     memset(&info, 0, sizeof(pfd_validation_status_t));
                     info.status = PFD_VALIDATE_FAILURE_NO_DATA;
                     info.file.entry_index = i;
-                    strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE);
+                    strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE - 1);
+                    info.file.file_name[PFD_ENTRY_NAME_SIZE - 1] = '\0';
 
                     if (ctx->validate_callback) (*ctx->validate_callback)(ctx->user, processing_types[j], &info);
                 } else {
@@ -747,14 +750,16 @@ int pfd_validate(pfd_context_t *ctx, u32 type)
                                           ? PFD_VALIDATE_SUCCESS
                                           : PFD_VALIDATE_FAILURE_HASH;
                         info.file.entry_index = i;
-                        strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE);
+                        strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE - 1);
+                        info.file.file_name[PFD_ENTRY_NAME_SIZE - 1] = '\0';
 
                         if (ctx->validate_callback) (*ctx->validate_callback)(ctx->user, processing_types[j], &info);
                     } else {
                         memset(&info, 0, sizeof(pfd_validation_status_t));
                         info.status = PFD_VALIDATE_FAILURE_FILE;
                         info.file.entry_index = i;
-                        strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE);
+                        strncpy(info.file.file_name, entry->file_name, PFD_ENTRY_NAME_SIZE - 1);
+                        info.file.file_name[PFD_ENTRY_NAME_SIZE - 1] = '\0';
 
                         if (ctx->validate_callback) (*ctx->validate_callback)(ctx->user, processing_types[j], &info);
                     }
@@ -958,7 +963,8 @@ int pfd_enumerate(pfd_context_t *ctx)
         memset(&entry_info, 0, sizeof(pfd_entry_info_t));
 
         entry_info.index = i;
-        strncpy(entry_info.file_name, ctx->entry_table->entries[i].file_name, PFD_ENTRY_NAME_SIZE);
+        strncpy(entry_info.file_name, ctx->entry_table->entries[i].file_name, PFD_ENTRY_NAME_SIZE - 1);
+        entry_info.file_name[PFD_ENTRY_NAME_SIZE - 1] = '\0';
         entry_info.file_size = (ctx->entry_table->entries[i].file_size);
 
         if (ctx->enumerate_callback) {
