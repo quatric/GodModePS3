@@ -528,12 +528,16 @@ pfd_context_t *pfd_init(pfd_config_t *config, const char *directory_path, pfd_en
     }
     memset(ctx->temp_data, 0, ctx->data_size);
 
-    strncpy(ctx->directory_path, directory_path, MAX_PATH);
+    strncpy(ctx->directory_path, directory_path, MAX_PATH - 1);
+    ctx->directory_path[MAX_PATH - 1] = '\0';
     directory_length = strlen(ctx->directory_path);
     for (i = 0; i < directory_length; ++i) {
         if (ctx->directory_path[i] == '\\') ctx->directory_path[i] = '/';
     }
-    if (ctx->directory_path[directory_length - 1] != '/') strncat(ctx->directory_path, "/", MAX_PATH);
+    if (directory_length > 0 && ctx->directory_path[directory_length - 1] != '/' && directory_length + 1 < MAX_PATH) {
+        ctx->directory_path[directory_length] = '/';
+        ctx->directory_path[directory_length + 1] = '\0';
+    }
 
     ctx->config = config;
     ctx->user = user;
