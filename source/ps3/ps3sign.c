@@ -194,11 +194,12 @@ int sign_save(const char *dir, const sign_ids *ids, uint32_t user, const char *a
     sfo_file s;
     sfo_item it;
     struct stat st;
-    snprintf(root, sizeof(root), "%s/", dir);
-    snprintf(path, sizeof(path), "%s/PARAM.PFD", dir);
+    if (snprintf(root, sizeof(root), "%s/", dir) >= (int)sizeof(root) ||
+        snprintf(path, sizeof(path), "%s/PARAM.PFD", dir) >= (int)sizeof(path))
+        return SIGN_NO_PFD;
     if (stat(path, &st) != 0) return SIGN_NO_PFD;
-    snprintf(path, sizeof(path), "%s/PARAM.SFO", dir);
-    if (!sfo_load(&s, path)) return SIGN_NO_SFO;
+    if (snprintf(path, sizeof(path), "%s/PARAM.SFO", dir) >= (int)sizeof(path) || !sfo_load(&s, path))
+        return SIGN_NO_SFO;
 
     unmask();
     memcpy(config.console_id, ids->idps, 16);
