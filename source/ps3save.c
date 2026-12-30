@@ -87,7 +87,7 @@ static int saves_in(const char *dir, save *out)
         if (!vfs_os_path(p, real, sizeof(real)) || !sfo_load(&s, real)) continue;
         save *v = &out[k++];
         memset(v, 0, sizeof(*v));
-        snprintf(v->name, sizeof(v->name), "%s", e[i].name);
+        snprintf(v->name, sizeof(v->name), "%.*s", (int)sizeof(v->name) - 1, e[i].name);
         sfo_text(&s, "TITLE", v->title, sizeof(v->title));
         sfo_text(&s, "SUB_TITLE", v->detail, sizeof(v->detail));
         v->locked = (sfo_int(&s, "ATTRIBUTE", 0) & 1) != 0;
