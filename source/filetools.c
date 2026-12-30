@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -112,6 +113,8 @@ void hexcompare(const char *pa, const char *pb)
     input_flush();
 
     int rows = ui_rows(), cols = ui_cols(), L = rows - 7;
+    if (L < 1) L = 1;
+    if (L > 64) L = 64;
     u64 end = a.size > b.size ? a.size : b.size, off = 0;
     s64 first = find_diff(&a, &b, 0, false, ba, bb);
     if (first > 0) off = (u64)first / ROWB * ROWB;
@@ -228,16 +231,19 @@ static bool write_all(const char *dst, const u8 *b, u32 len)
 /* big files: through a copy next to it, then swapped in */
 static bool stream_replace(const char *dst, const char *src, u64 at, bool inject)
 {
-    char tmp[VFS_PATH_MAX + 8];
-    snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
-    vfs_file in = {0}, ins, out;
+    char tmp[VFS_PATH_MAX + 8], bak[VFS_PATH_MAX + 8];
+    int tn = snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
+    int bn = snprintf(bak, sizeof(bak), "%s.gmwbak", dst);
+    if (tn < 0 || (size_t)tn >= sizeof(tmp) || bn < 0 || (size_t)bn >= sizeof(bak)) return false;
+    vfs_file in = {0}, ins = {0}, out = {0};
     if (!vfs_open_write(&out, tmp)) return false;
-    bool ok = vfs_open_read(&ins, src);
+    bool have_ins = vfs_open_read(&ins, src);
+    bool ok = have_ins;
     bool have_in = inject && ok && vfs_open_read(&in, dst);
     if (inject && !have_in) ok = false;
     u8 *b = memalign(32, CHUNK);
-    ok = ok && b;
-    u64 total = inject ? (in.size > at + ins.size ? in.size : at + ins.size) : ins.size;
+    ok = ok && b && (!inject || at <= UINT64_MAX - ins.size);
+    u64 total = ok ? (inject ? (in.size > at + ins.size ? in.size : at + ins.size) : ins.size) : 0;
     for (u64 o = 0; ok && o < total;) {
         u32 n = total - o < CHUNK ? (u32)(total - o) : CHUNK;
         /* the stretch from the injected file, the rest from the original */
@@ -257,9 +263,19 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
     }
     free(b);
     if (have_in) vfs_close(&in);
-    vfs_close(&ins);
+    if (have_ins) vfs_close(&ins);
     ok = vfs_close_checked(&out) && ok;
-    if (ok) ok = vfs_remove(dst, false) && vfs_rename(tmp, dst);
+    if (ok) {
+        bool had_old = vfs_exists(dst);
+        ok = !had_old || vfs_rename(dst, bak);
+        if (ok) {
+            ok = vfs_rename(tmp, dst);
+            if (!ok && had_old)
+                vfs_rename(bak, dst);
+            else if (ok && had_old)
+                vfs_remove(bak, false);
+        }
+    }
     if (!ok) vfs_remove(tmp, false);
     return ok;
 }
@@ -364,13 +380,15 @@ static bool nand_title_dir_in(const char *path, u32 *hi, u32 *lo, char *root, si
     if (!p) return false;
     char h[9], l[9], r[VFS_PATH_MAX], sys[VFS_PATH_MAX];
     if (sscanf(p + 7, "%8[0-9a-fA-F]/%8[0-9a-fA-F]", h, l) != 2 || strlen(h) != 8 || strlen(l) != 8) return false;
-    snprintf(r, sizeof(r), "%.*s", (int)(p - path + 1), path);
+    size_t rlen = (size_t)(p - path + 1);
+    if (rlen + 3 >= sizeof(sys)) return false;
+    snprintf(r, sizeof(r), "%.*s", (int)rlen, path);
     bool is_dir;
     snprintf(sys, sizeof(sys), "%ssys", r);
     if (!(vfs_stat(sys, &is_dir, NULL) && is_dir)) return false;
     *hi = strtoul(h, NULL, 16);
     *lo = strtoul(l, NULL, 16);
-    if (root) snprintf(root, rn, "%s", r);
+    if (root && rn) snprintf(root, rn, "%s", r);
     return true;
 }
 

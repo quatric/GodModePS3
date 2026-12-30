@@ -104,7 +104,7 @@ bool ps3iso_mount(const char *path)
     size_t l = strlen(p);
     bool split = l > 2 && !strcmp(p + l - 2, ".0");
     do {
-        if (split) snprintf(p + l - 1, sizeof(p) - l, "%d", n);
+        if (split) snprintf(p + l - 1, sizeof(p) - (l - 1), "%d", n);
         if (!vfs_exists(p) || !vfs_os_path(p, real[n], sizeof(real[n]))) break;
         list[n] = (u32)(uintptr_t)real[n];
         n++;

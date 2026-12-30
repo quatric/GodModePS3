@@ -378,11 +378,21 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         bool good = true;
         if (had_old) {
             char dir[VFS_PATH_MAX];
-            vfs_parent(real, dir, sizeof(dir));
             char name[16];
-            snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
-            vfs_join(bak, sizeof(bak), dir, name);
-            good = vfs_rename(real, bak);
+            bool free_bak = false;
+            good = vfs_parent(real, dir, sizeof(dir));
+            for (int i = 0; good && i < 20; i++) {
+                snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
+                if (!vfs_join(bak, sizeof(bak), dir, name)) {
+                    good = false;
+                    break;
+                }
+                if (!vfs_exists(bak)) {
+                    free_bak = true;
+                    break;
+                }
+            }
+            good = good && free_bak && vfs_rename(real, bak);
         }
         if (good) {
             good = vfs_rename(s->t_tmp, real);
@@ -719,7 +729,7 @@ static void do_list(sess_t *s, int op, const char *arg)
     s->ents = ents;
     s->nent = n;
     s->eidx = 0;
-    snprintf(s->t_name, sizeof(s->t_name), "%s", v);
+    snprintf(s->t_name, sizeof(s->t_name), "%.*s", (int)sizeof(s->t_name) - 1, v);
     ftp_log("listing %s: %d entries", v, n);
     begin_data(s, op, real);
 }

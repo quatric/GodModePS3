@@ -406,7 +406,7 @@ static void hint_keys(char *buf, size_t cap, int width)
     for (int full = 1; full >= 0; full--) {
         char out[512];
         int o = 0;
-        for (int i = 0; in[i];) {
+        for (int i = 0; in[i] && o < (int)sizeof(out) - 1;) {
             bool start = !prose && (i == 0 || (in[i - 1] == ' ' && (i == 1 || in[i - 2] == ' ')));
             int e = i;
             while (start && in[e] && in[e] != ' ' && in[e] != ':' && in[e] != '/')
@@ -427,15 +427,17 @@ static void hint_keys(char *buf, size_t cap, int width)
             }
             /* two keys in one hint */
             if (start && (!strncmp(in + i, "+/- ", 4) || !strncmp(in + i, "1+2 ", 4))) {
-                o += snprintf(out + o, sizeof(out) - o, "%s",
-                              in[i] == '+' ? "R1/L1"
-                              : full       ? "Square+Triangle"
-                                           : "Sq+Tri");
+                int w = snprintf(out + o, sizeof(out) - o, "%s",
+                                 in[i] == '+' ? "R1/L1"
+                                 : full       ? "Square+Triangle"
+                                              : "Sq+Tri");
+                if (w > 0) o += (size_t)w < sizeof(out) - (size_t)o ? w : (int)sizeof(out) - o - 1;
                 i += 3;
                 continue;
             }
             if (k >= 0) {
-                o += snprintf(out + o, sizeof(out) - o, "%s", (full ? KEY_LONG : KEY_SHORT)[key_shown(k)]);
+                int w = snprintf(out + o, sizeof(out) - o, "%s", (full ? KEY_LONG : KEY_SHORT)[key_shown(k)]);
+                if (w > 0) o += (size_t)w < sizeof(out) - (size_t)o ? w : (int)sizeof(out) - o - 1;
                 i = e;
             } else {
                 out[o++] = in[i++];

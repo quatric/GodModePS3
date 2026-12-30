@@ -225,7 +225,7 @@ static void dump_image(const disc_info *d)
     snprintf(out, sizeof(out), "%s.md5", base);
     if (vfs_open_write(&f, out)) {
         int n = snprintf(msg, sizeof(msg), "%s  %s\n", hex, vfs_basename(base));
-        vfs_write(&f, msg, (u32)n);
+        if (n > 0) vfs_write(&f, msg, (u32)((size_t)n < sizeof(msg) ? (size_t)n : sizeof(msg) - 1));
         vfs_close(&f);
     }
     snprintf(msg, sizeof(msg), "Saved as %s%s\n\nMD5 %s\nUnreadable sectors: %llu%s", base, split ? ".0, .1 ..." : "",
