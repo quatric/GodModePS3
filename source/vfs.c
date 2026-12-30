@@ -672,7 +672,12 @@ bool vfs_mkdir(const char *path)
     if (dev < 0 || arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real))) return false;
     arcfs_flush();
     vfs_space_changed(dev);
-    if (mkdir(real, 0777) != 0) return false;
+    if (mkdir(real, 0777) != 0) {
+        static char why[96];
+        snprintf(why, sizeof(why), "Cannot create folder: %s (error %d)", strerror(errno), errno);
+        g_write_err = why;
+        return false;
+    }
     if (!extdrv_is_path(real)) sysLv2FsChmod(real, S_IFDIR | 0777);
     return true;
 }
