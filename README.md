@@ -17,6 +17,19 @@ By quatric & cmyksoda.
 > Circle, Cross), and files the console needs to start are refused even then. There is no warranty: what you do with it
 > is your responsibility.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/drives.png" alt="Choosing a drive" width="100%"><br><sub>Choosing a drive</sub></td>
+    <td><img src="docs/screenshots/browser.png" alt="Browsing the hard disk" width="100%"><br><sub>Browsing the hard disk</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/actions.png" alt="File actions" width="100%"><br><sub>File actions</sub></td>
+    <td><img src="docs/screenshots/system-menu.png" alt="System menu" width="100%"><br><sub>System menu</sub></td>
+  </tr>
+</table>
+
 ## Install
 
 It needs a PS3 that runs homebrew: custom firmware or PS3HEN. Copy `GodModePS3.pkg` to a USB drive and install it from the
